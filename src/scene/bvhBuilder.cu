@@ -101,37 +101,4 @@ void DeviceScene::setup_bottomup_collapse() {
     fused_state.cleanup();
     compress_state.cleanup();
 }
-
-void DeviceScene::setup_bvh2() {
-    std::vector<void*> kernels = {(void*)eval_bvh2_kernel,
-                                  (void*)hploc_build_kernel};
-
-    uint32_t blocksize = get_blocksize(1024, kernels);
-    uint32_t gridsize = get_gridsize(prim_num, blocksize);
-
-    BVH2BuildState bvh2_state = BVH2BuildState(prim_num);
-    uint64_t* morton_codes;
-    cuda_malloc<uint64_t>(&morton_codes, sizeof(uint64_t) * prim_num);
-
-    ProfilerEvent event = ProfilerEvent();
-    launch_kernel(event, calc_bbox_kernel, "scene bbox: ", gridsize, blocksize,
-                  bvh2_state, primitives);
-
-    launch_kernel(event, calc_morton_kernel, "morton code: ", gridsize,
-                  blocksize, bvh2_state, morton_codes, primitives);
-
-    radix_sort(bvh2_state, morton_codes);
-
-    launch_kernel(event, (void*)hploc_build_kernel, "HPLOC BVH2: ", gridsize,
-                  blocksize, bvh2_state, morton_codes);
-
-    launch_kernel((void*)eval_bvh2_kernel, gridsize, blocksize, bvh2_state,
-                  primitives);
-    bvh2_state.display_sah();
-
-    bvh2 = BVH2(bvh2_state.nodes, bvh2_state.root_idx, prim_num);
-
-    bvh2_state.cleanup();
-    cuda_free(morton_codes);
-}
 }  // namespace rmx

@@ -5,7 +5,7 @@ set(exe_file
     setting/parser.cpp
     scene/scene.cu
     scene/bvhBuilder.cu
-    scene/bvh/sahBuilder.cu
+    scene/bvh/cpuBuilder.cu
     scene/bvh/bvhSetup.cu
     scene/bvh/eval.cu
     scene/bvh/linearBuilder.cu

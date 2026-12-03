@@ -215,41 +215,4 @@ __device__ Color megakernel_integrate(DeviceScene* scene, const Ray& ray,
 
     return value;
 }
-
-__device__ Color bvh_test_integrate(DeviceScene* scene, const Ray& ray,
-                                    Random* rnd) {
-    Ray now_ray = ray;
-    HitRecord record;
-    Color throughput(1.f);
-    Vec3 orienting_normal;
-
-    for (uint32_t depth = 0; depth < 5; depth++) {
-        record.reset();
-        if (!scene->closest_hit(now_ray, &record)) {
-            return scene->background * throughput;
-        }
-
-        const Primitive* prim = &scene->primitives[record.id];
-        HitpointInfo info = prim->shape.get_hitpoint_info(record, now_ray);
-
-        if (prim->is_light()) {
-            if (dot(now_ray.dir, info.normal) < 0.f) {
-                return prim->emission * throughput;
-            }
-
-            return Color();
-        }
-
-        orienting_normal = dot(now_ray.dir, info.normal) < 0.
-                               ? info.normal
-                               : -1.f * info.normal;
-
-        Vec3 wi = sample_cos_hemisphere(orienting_normal, rnd);
-        now_ray = Ray(info.hitpoint, wi, record.id);
-
-        throughput = throughput * 0.7;
-    }
-
-    return Color();
-}
 }  // namespace rmx

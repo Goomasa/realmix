@@ -14,7 +14,7 @@
 
 namespace rmx {
 
-enum class RenderMode { CPU_TEST, CPU, MEGAKERNEL, WAVEFRONT, BVH_TEST };
+enum class RenderMode { CPU_TEST, CPU, MEGAKERNEL, WAVEFRONT };
 
 inline void display_mode(const RenderMode& mode) {
     switch (mode) {
@@ -26,9 +26,6 @@ inline void display_mode(const RenderMode& mode) {
         } break;
         case RenderMode::WAVEFRONT: {
             std::cout << "mode: wavefront" << std::endl;
-        } break;
-        case RenderMode::BVH_TEST: {
-            std::cout << "mode: bvh performance" << std::endl;
         } break;
         default: {
             std::cout << "mode: megakernel" << std::endl;
@@ -123,8 +120,6 @@ struct DeviceScene {
     uint32_t prim_num;
     uint32_t light_num;
     Color background;
-
-    BVH2 bvh2;
     CWBVH cwbvh;
 
     DeviceScene() {
@@ -155,12 +150,10 @@ struct DeviceScene {
         cuda_free(primitives);
         cuda_free(bxdfs);
         cuda_free(lights);
-        bvh2.cleanup();
         cwbvh.cleanup();
     }
 
     void setup(const BVHType& bvh_type = BVHType::HPLOC) {
-        bvh2 = BVH2();
         cwbvh = CWBVH();
 
         if (prim_num <= 1) {
@@ -177,8 +170,6 @@ struct DeviceScene {
     void setup_topdown_collapse(const BVHType& bvh_type);
 
     void setup_bottomup_collapse();
-
-    void setup_bvh2();
 
     __device__ inline bool closest_hit(const Ray& ray,
                                        HitRecord* record) const {
@@ -202,76 +193,6 @@ struct DeviceScene {
         }
 
         return any_hit_cwbvh(primitives, cwbvh, ray, record, light_idx);
-    }
-
-    __device__ inline bool closest_hit_bvh2(const Ray& ray, HitRecord* record) {
-        if (prim_num == 0) {
-            return false;
-        } else if (prim_num == 1) {
-            primitives[0].hit(ray, record);
-            return record->id != INVALID_IDX;
-        }
-
-        BVH2::Node node;
-        uint32_t stack[STACK_SIZE];
-        uint32_t size = 0;
-        stack[0] = bvh2.root_idx;
-        size++;
-
-        while (size > 0 && size <= STACK_SIZE) {
-            size--;
-            uint32_t idx = stack[size];
-            node = bvh2.nodes[idx];
-
-            if (node.is_leaf()) {
-                primitives[node.right].hit(ray, record);
-            } else if (node.bbox.hit(ray, record)) {
-                stack[size] = node.left;
-                stack[size + 1] = node.right;
-                size += 2;
-            }
-        }
-
-        return record->id != INVALID_IDX;
-    }
-
-    __device__ inline bool any_hit_bvh2(const Ray& ray, HitRecord* record,
-                                        const uint32_t light_idx) {
-        if (prim_num == 0) {
-            return false;
-        } else if (prim_num == 1) {
-            primitives[0].hit(ray, record);
-            return record->id != INVALID_IDX && record->id != light_idx;
-        }
-
-        BVH2::Node node;
-        uint32_t stack[STACK_SIZE];
-        uint32_t size = 0;
-        stack[0] = bvh2.root_idx;
-        size++;
-
-        while (size > 0 && size <= STACK_SIZE) {
-            size--;
-            uint32_t idx = stack[size];
-            node = bvh2.nodes[idx];
-
-            if (node.is_leaf()) {
-                if (node.right == light_idx) {
-                    continue;
-                }
-
-                primitives[node.right].hit(ray, record);
-                if (record->id != INVALID_IDX) {
-                    return true;
-                }
-            } else if (node.bbox.hit(ray, record)) {
-                stack[size] = node.left;
-                stack[size + 1] = node.right;
-                size += 2;
-            }
-        }
-
-        return false;
     }
 
     __device__ inline uint32_t sample_light_idx(Random* rnd, float* pdf) const {

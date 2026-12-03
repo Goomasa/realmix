@@ -23,7 +23,4 @@ __host__ Color cpu_integrate(const HostScene& scene, const Ray& ray,
 
 __device__ Color megakernel_integrate(DeviceScene* scene, const Ray& ray,
                                       Random* rnd);
-
-__device__ Color bvh_test_integrate(DeviceScene* scene, const Ray& ray,
-                                    Random* rnd);
 }  // namespace rmx

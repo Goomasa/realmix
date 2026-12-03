@@ -40,7 +40,6 @@
   "renderer": {
     "supersamples": 16,
     "samples-per-superpixel": 8,
-    "batch-size": 2,
     "block-size": 128,
     "mode": "wave",
     "bvh": "fused"

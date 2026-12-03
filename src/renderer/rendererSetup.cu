@@ -10,10 +10,8 @@ void Renderer::set_renderer(ObjectNode& node) {
         (uint32_t)renderer_node.search_key_safe<float>("supersamples", 2);
     uint32_t samples_per_spx = (uint32_t)renderer_node.search_key_safe<float>(
         "samples-per-superpixel", 2);
-    uint32_t batch_size =
-        (uint32_t)renderer_node.search_key_safe<float>("batch-size", 1);
 
-    config = RenderConfig(supersamples, samples_per_spx, batch_size);
+    config = RenderConfig(supersamples, samples_per_spx);
 
     blocksize =
         (uint32_t)renderer_node.search_key_safe<float>("block-size", 128);
@@ -27,8 +25,6 @@ void Renderer::set_renderer(ObjectNode& node) {
         mode = RenderMode::MEGAKERNEL;
     } else if (mode_str == "wave" || mode_str == "wavefront") {
         mode = RenderMode::WAVEFRONT;
-    } else if (mode_str == "bvh-test") {
-        mode = RenderMode::BVH_TEST;
     } else {
         mode = RenderMode::CPU_TEST;
     }

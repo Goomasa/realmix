@@ -13,14 +13,12 @@ namespace rmx {
 
 struct RenderConfig {
     uint32_t supersamples, samples_per_spx;
-    uint32_t batch_size;
     float total_inv;
 
-    RenderConfig()
-        : supersamples(2), samples_per_spx(2), batch_size(1), total_inv(0.25) {}
+    RenderConfig() : supersamples(2), samples_per_spx(2), total_inv(0.25) {}
 
-    RenderConfig(const uint32_t ss, const uint32_t sps, const uint32_t bs)
-        : supersamples(ss), samples_per_spx(sps), batch_size(bs) {
+    RenderConfig(const uint32_t ss, const uint32_t sps)
+        : supersamples(ss), samples_per_spx(sps) {
         total_inv =
             1.f / (float)(supersamples * supersamples * samples_per_spx);
     }
@@ -43,8 +41,7 @@ struct Renderer {
 
         host_scene.setup(mode);
 
-        if (mode == RenderMode::WAVEFRONT || mode == RenderMode::MEGAKERNEL ||
-            mode == RenderMode::BVH_TEST) {
+        if (mode == RenderMode::WAVEFRONT || mode == RenderMode::MEGAKERNEL) {
             device_scene = DeviceScene(host_scene);
             device_scene.setup(bvh_type);
         }
@@ -61,9 +58,6 @@ struct Renderer {
             } break;
             case RenderMode::MEGAKERNEL: {
                 gpu_megakernel_render();
-            } break;
-            case RenderMode::BVH_TEST: {
-                gpu_bvh_test();
             } break;
             default: {
                 cpu_test_render();
@@ -88,6 +82,5 @@ struct Renderer {
 
     void gpu_megakernel_render();
     void gpu_render();
-    void gpu_bvh_test();
 };
 }  // namespace rmx
