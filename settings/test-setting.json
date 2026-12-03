@@ -1,0 +1,48 @@
+{
+  "scene": {
+    "background": [
+      0,
+      0,
+      0
+    ],
+    "models": {
+      "path": "models/test-box",
+      "scale": 1.0,
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "camera": {
+    "resolution-w": 400,
+    "resolution-h": 400,
+    "up": [
+      0,
+      1,
+      0
+    ],
+    "sensor-center": [
+      0,
+      25,
+      130
+    ],
+    "sensor-width": 25,
+    "sensor-dir": [
+      0,
+      0,
+      -1
+    ],
+    "sensor-to-hole": 40,
+    "w-scale": 20
+  },
+  "renderer": {
+    "supersamples": 16,
+    "samples-per-superpixel": 8,
+    "batch-size": 2,
+    "block-size": 128,
+    "mode": "wave",
+    "bvh": "fused"
+  }
+}

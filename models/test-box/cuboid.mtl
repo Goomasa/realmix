@@ -1,0 +1,12 @@
+# Blender 3.5.1 MTL File: 'cuboid.blend'
+# www.blender.org
+
+newmtl Material
+Ns 500.000000
+Ka 1.000000 1.000000 1.000000
+Kd 1 1 1
+Ks 0.00000 0.00000 0.00000
+Ke 0.000000 0.000000 0.000000
+Ni 1.50000
+d 1.000000
+illum 3

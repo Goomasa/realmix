@@ -1,0 +1,11 @@
+build/
+build-ninja/
+.clangd
+.clang-format
+.vscode/
+.cache/
+models/*
+!models/test-box/
+*.bmp
+commands.txt
+*.ncu-rep
