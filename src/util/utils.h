@@ -151,6 +151,11 @@ __host__ __device__ inline float clamp01(const float x) {
     return float_min(1, float_max(x, 0));
 }
 
+__host__ __device__ inline float clamp(const float x, const float min_,
+                                       const float max_) {
+    return float_min(max_, float_max(x, min_));
+}
+
 __host__ __device__ inline void swap_float(float& f0, float& f1) {
     float tmp = f0;
     f0 = f1;

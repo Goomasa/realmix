@@ -1,5 +1,7 @@
 #pragma once
 
+#include <bit>
+
 #include "bvh.h"
 
 namespace rmx {
@@ -16,23 +18,6 @@ struct CWBVH {
         uint8_t imask;
         uint8_t exp[3];  // IEEE 754
         Point3 org;
-
-        __host__ __device__ void display(const uint32_t idx) const {
-            printf("%d ->", idx);
-            for (uint8_t i = 0; i < WIDE_SIZE; i++) {
-                uint8_t meta = meta_data[i];
-                if (meta == 0) {
-                    continue;
-                }
-
-                if (meta >> 1 & 1) {
-                    printf(" %d(l)", prim_base + (uint32_t)(meta >> 2));
-                } else {
-                    printf(" %d", inner_child_base + (uint32_t)(meta >> 2));
-                }
-            }
-            printf("\n");
-        }
     };
 
     Node* nodes;
@@ -51,17 +36,45 @@ struct CWBVH {
 
     void cleanup() { cuda_free(nodes); }
 
-    void display() const {
+    void eval(const AABB* device_scene_bbox) const {
+        AABB scene_bbox = AABB();
+        cuda_memcpy(&scene_bbox, device_scene_bbox, sizeof(AABB),
+                    cudaMemcpyDeviceToHost);
+
         std::vector<Node> host_nodes(node_num);
         cuda_memcpy(host_nodes.data(), nodes, sizeof(Node) * node_num,
                     cudaMemcpyDeviceToHost);
 
-        for (uint32_t i = 0; i < node_num; i++) {
-            host_nodes[i].display(i);
-        }
-    }
+        float sah = 0.f;
+        uint32_t internal_node_num = 0;
+        float root_area_inv = 1.f / scene_bbox.get_area();
 
-    void eval(const AABB* device_scene_bbox) const;
+        for (const Node& node : host_nodes) {
+            for (uint8_t i = 0; i < WIDE_SIZE; i++) {
+                if (node.meta_data[i] == 0) {
+                    continue;
+                }
+
+                AABB bbox;
+                for (uint8_t a = 0; a < 3; a++) {
+                    float scale =
+                        std::bit_cast<float>((uint32_t)node.exp[a] << 23);
+                    bbox.bmin.set(node.org[a] + scale * (float)node.qbbox[i][a],
+                                  a);
+                    bbox.bmax.set(
+                        node.org[a] + scale * (float)node.qbbox[i][a + 3], a);
+                }
+
+                sah += bbox.get_area() * root_area_inv;
+                internal_node_num++;
+            }
+        }
+
+        float occupancy =
+            (float)internal_node_num / (float)(node_num * WIDE_SIZE);
+        std::cout << "Node occupancy: " << occupancy << std::endl;
+        std::cout << "SAH of CWBVH: " << sah << std::endl;
+    }
 };
 
 __device__ inline uint8_t encode_exp(const float width) {

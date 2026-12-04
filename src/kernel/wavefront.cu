@@ -147,9 +147,11 @@ __global__ void material_kernel(WavefrontState wf_state, const uint32_t depth) {
         prev_pdf_bxdf = -1.f;
     }
 
-    wf_state.path_states.set(Ray(info.hitpoint, wi, state.prim_idx),
-                             new_throughput, prev_pdf_bxdf, state_idx);
-    wf_state.intersection_queue.enqueue(state_idx);
+    if (!new_throughput.is_lezero() && wi != INVALID_VEC) {
+        wf_state.path_states.set(Ray(info.hitpoint, wi, state.prim_idx),
+                                 new_throughput, prev_pdf_bxdf, state_idx);
+        wf_state.intersection_queue.enqueue(state_idx);
+    }
 
     if (!has_delta && wf_state.scene.light_num > 0) {
         float pdf_sample_light = 1.f;

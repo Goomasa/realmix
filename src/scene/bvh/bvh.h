@@ -87,7 +87,6 @@ struct BVH2BuildState {
     uint32_t* parent_ids;
     uint32_t* cluster_counter;
     uint32_t* root_idx;
-    float* sah;
     uint32_t prim_num;
 
     BVH2BuildState(const uint32_t prim_num_) {
@@ -100,7 +99,6 @@ struct BVH2BuildState {
         cuda_malloc<uint32_t>(&cluster_ids, sizeof(uint32_t) * prim_num);
         cuda_malloc<uint32_t>(&parent_ids, sizeof(uint32_t) * prim_num);
         cuda_malloc<uint32_t>(&cluster_counter, sizeof(uint32_t));
-        cuda_malloc<float>(&sah, sizeof(float));
         cuda_malloc<uint32_t>(&root_idx, sizeof(uint32_t));
 
         std::vector<BVH2::Node> host_nodes(node_num, BVH2::Node());
@@ -111,7 +109,6 @@ struct BVH2BuildState {
         cuda_memset(parent_ids, -1, sizeof(uint32_t) * prim_num);
         cuda_memcpy(cluster_counter, &prim_num, sizeof(uint32_t),
                     cudaMemcpyHostToDevice);
-        cuda_memset(sah, 0, sizeof(float));
         cuda_memset(root_idx, 0, sizeof(uint32_t));
     }
 
@@ -121,18 +118,9 @@ struct BVH2BuildState {
         cuda_free(cluster_ids);
         cuda_free(parent_ids);
         cuda_free(cluster_counter);
-        cuda_free(sah);
         cuda_free(root_idx);
     }
-
-    void display_sah() const {
-        float host_sah;
-        cuda_memcpy(&host_sah, sah, sizeof(float), cudaMemcpyDeviceToHost);
-        printf("SAH of BVH2: %f\n", host_sah);
-    }
 };
-
-__global__ void eval_bvh2_kernel(BVH2BuildState state, const Primitive* prims);
 
 inline uint32_t wide_node_num(const uint32_t prim_num) {
     uint32_t k = static_cast<uint32_t>(WIDE_SIZE);
@@ -160,20 +148,6 @@ struct WideBVH {
             }
             *inner_num = valid_num - *leaf_num;
         }
-
-        __host__ __device__ void display(const uint32_t idx) const {
-            printf("%d ->", idx);
-            for (uint8_t i = 0; i < WIDE_SIZE; i++) {
-                if (child_ids[i] == INVALID_IDX) {
-                    printf(" -1");
-                } else if (child_ids[i] & 1) {
-                    printf(" %d(l)", child_ids[i] >> 1);
-                } else {
-                    printf(" %d", child_ids[i] >> 1);
-                }
-            }
-            printf("\n");
-        }
     };
 
     Node* nodes;
@@ -191,17 +165,6 @@ struct WideBVH {
     }
 
     void cleanup() { cuda_free(nodes); }
-
-    void display() const {
-        Node* host_nodes = (Node*)malloc(sizeof(Node) * node_num);
-        cuda_memcpy(host_nodes, nodes, sizeof(Node) * node_num,
-                    cudaMemcpyDeviceToHost);
-        for (uint32_t i = 0; i < node_num; i++) {
-            host_nodes[i].display(i);
-        }
-
-        free(host_nodes);
-    }
 };
 
 struct Cluster {

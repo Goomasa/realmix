@@ -7,7 +7,6 @@ set(exe_file
     scene/bvhBuilder.cu
     scene/bvh/cpuBuilder.cu
     scene/bvh/bvhSetup.cu
-    scene/bvh/eval.cu
     scene/bvh/linearBuilder.cu
     scene/bvh/hplocBuilder.cu
     scene/bvh/fusedBuilder.cu
@@ -15,6 +14,7 @@ set(exe_file
     renderer/renderer.cu
     kernel/integrator.cu
     kernel/wavefront.cu
+    material/ggx.cu
 )
 
 find_package(OpenMP)

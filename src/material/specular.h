@@ -2,6 +2,7 @@
 
 #include <cuda_runtime.h>
 
+#include "util/random.h"
 #include "util/utils.h"
 
 namespace rmx {
@@ -50,6 +51,11 @@ __host__ __device__ inline float schlick_fresnel(const Vec3& dir_prev,
     float d = ior_prev > ior_next ? fabs(dot(dir_next, normal))
                                   : fabs(dot(dir_prev, normal));
     return f0 + (1.f - f0) * pow(1.f - d, 5);
+}
+
+__host__ __device__ inline Color schlick_fresnel(const Color& f0, const Vec3& w,
+                                                 const Vec3& normal) {
+    return f0 + (Color(1.f) - f0) * pow(1.f - fabs(dot(w, normal)), 5);
 }
 
 struct Mirror {

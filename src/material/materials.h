@@ -2,21 +2,24 @@
 
 #include <cuda_runtime.h>
 
-#include "material/diffuse.h"
-#include "material/specular.h"
+#include "diffuse.h"
+#include "ggx.h"
+#include "specular.h"
 
 namespace rmx {
 
-enum class BxdfType { LAMBERTIAN, MIRROR, Glass };
+enum class BxdfType { LAMBERTIAN, MIRROR, GLASS, MICROBRDF };
 
 union BxdfData {
     Lambertian lambert;
     Mirror mirror;
     Glass glass;
+    MicroBrdf micro_brdf;
 
     BxdfData(const Lambertian& lambert) : lambert(lambert) {}
     BxdfData(const Mirror& mirror) : mirror(mirror) {}
     BxdfData(const Glass& glass) : glass(glass) {}
+    BxdfData(const MicroBrdf& micro) : micro_brdf(micro) {}
 };
 
 struct Bxdf {
@@ -33,8 +36,11 @@ struct Bxdf {
             case BxdfType::MIRROR: {
                 return data.mirror.eval(wi, normal);
             } break;
-            case BxdfType::Glass: {
+            case BxdfType::GLASS: {
                 return data.glass.eval(wi, wo, normal, into);
+            } break;
+            case BxdfType::MICROBRDF: {
+                return data.micro_brdf.eval(wi, wo, normal);
             } break;
             default: {
                 // lambertian
@@ -49,8 +55,11 @@ struct Bxdf {
             case BxdfType::MIRROR: {
                 return data.mirror.sample(dir_prev, normal);
             } break;
-            case BxdfType::Glass: {
+            case BxdfType::GLASS: {
                 return data.glass.sample(dir_prev, normal, into, rnd);
+            } break;
+            case BxdfType::MICROBRDF: {
+                return data.micro_brdf.sample(dir_prev, normal, rnd);
             } break;
             default: {
                 return data.lambert.sample(normal, rnd);
@@ -66,9 +75,12 @@ struct Bxdf {
             case BxdfType::MIRROR: {
                 return data.mirror.sampling_pdf();
             } break;
-            case BxdfType::Glass: {
+            case BxdfType::GLASS: {
                 return data.glass.sampling_pdf(dir_prev, dir_next, normal,
                                                into);
+            } break;
+            case BxdfType::MICROBRDF: {
+                return data.micro_brdf.sampling_pdf(dir_prev, dir_next, normal);
             } break;
             default: {
                 return data.lambert.sampling_pdf(dir_next, normal);
@@ -77,7 +89,7 @@ struct Bxdf {
     }
 
     __host__ __device__ inline bool has_delta() const {
-        if (type == BxdfType::MIRROR || type == BxdfType::Glass) {
+        if (type == BxdfType::MIRROR || type == BxdfType::GLASS) {
             return true;
         } else {
             return false;

@@ -30,7 +30,12 @@ Bxdf load_mtl(const tinyobj::material_t& obj_mtl, Color* emission) {
         case 7: {
             float ior = obj_mtl.ior;
             Glass glass(kd, ior);
-            return Bxdf(BxdfType::Glass, BxdfData(glass));
+            return Bxdf(BxdfType::GLASS, BxdfData(glass));
+        } break;
+        case 9: {
+            float roughness = obj_mtl.roughness;
+            MicroBrdf ggx(kd, roughness);
+            return Bxdf(BxdfType::MICROBRDF, BxdfData(ggx));
         } break;
         default: {
             Lambertian lambert(kd);
