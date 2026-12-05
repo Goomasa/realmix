@@ -8,18 +8,20 @@
 
 namespace rmx {
 
-enum class BxdfType { LAMBERTIAN, MIRROR, GLASS, MICROBRDF };
+enum class BxdfType { LAMBERTIAN, MIRROR, GLASS, MICROBRDF, MICROBTDF };
 
 union BxdfData {
     Lambertian lambert;
     Mirror mirror;
     Glass glass;
-    MicroBrdf micro_brdf;
+    MicroBrdf ggx_brdf;
+    MicroBtdf ggx_btdf;
 
     BxdfData(const Lambertian& lambert) : lambert(lambert) {}
     BxdfData(const Mirror& mirror) : mirror(mirror) {}
     BxdfData(const Glass& glass) : glass(glass) {}
-    BxdfData(const MicroBrdf& micro) : micro_brdf(micro) {}
+    BxdfData(const MicroBrdf& ggx) : ggx_brdf(ggx) {}
+    BxdfData(const MicroBtdf& ggx) : ggx_btdf(ggx) {}
 };
 
 struct Bxdf {
@@ -40,7 +42,10 @@ struct Bxdf {
                 return data.glass.eval(wi, wo, normal, into);
             } break;
             case BxdfType::MICROBRDF: {
-                return data.micro_brdf.eval(wi, wo, normal);
+                return data.ggx_brdf.eval(wi, wo, normal);
+            } break;
+            case BxdfType::MICROBTDF: {
+                return data.ggx_btdf.eval(wi, wo, normal, into);
             } break;
             default: {
                 // lambertian
@@ -59,7 +64,10 @@ struct Bxdf {
                 return data.glass.sample(dir_prev, normal, into, rnd);
             } break;
             case BxdfType::MICROBRDF: {
-                return data.micro_brdf.sample(dir_prev, normal, rnd);
+                return data.ggx_brdf.sample(dir_prev, normal, rnd);
+            } break;
+            case BxdfType::MICROBTDF: {
+                return data.ggx_btdf.sample(dir_prev, normal, into, rnd);
             } break;
             default: {
                 return data.lambert.sample(normal, rnd);
@@ -80,7 +88,11 @@ struct Bxdf {
                                                into);
             } break;
             case BxdfType::MICROBRDF: {
-                return data.micro_brdf.sampling_pdf(dir_prev, dir_next, normal);
+                return data.ggx_brdf.sampling_pdf(dir_prev, dir_next, normal);
+            } break;
+            case BxdfType::MICROBTDF: {
+                return data.ggx_btdf.sampling_pdf(dir_prev, dir_next, normal,
+                                                  into);
             } break;
             default: {
                 return data.lambert.sampling_pdf(dir_next, normal);

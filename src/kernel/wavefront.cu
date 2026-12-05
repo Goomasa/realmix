@@ -160,9 +160,8 @@ __global__ void material_kernel(WavefrontState wf_state, const uint32_t depth) {
         Primitive* light = &wf_state.scene.primitives[light_idx];
         Vec3 light_normal = light->shape.get_normal();
 
-        Point3 pos_on_light =
-            light->shape.sample_surface(&rnd, &pdf_sample_light);
-        Vec3 to_light = pos_on_light - info.hitpoint;
+        Vec3 to_light = light->shape.sample_surface(&rnd, &pdf_sample_light) -
+                        info.hitpoint;
         Vec3 to_light_norm = normalize(to_light);
         pdf_sample_light *=
             to_light.len2() / fabs(dot(to_light_norm, light_normal));

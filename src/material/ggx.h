@@ -60,6 +60,13 @@ __host__ __device__ inline Vec3 sample_vndf(const Vec3& dir_prev,
     }
 }
 
+__host__ __device__ inline float ggx_vndf(const Vec3& dir_prev, const Vec3& wm,
+                                          const Vec3& normal,
+                                          const float alpha) {
+    return ggx_g1(dir_prev, normal, alpha) * fabs(dot(dir_prev, wm)) *
+           ggx_d(wm, normal, alpha) / fmax(fabs(dot(dir_prev, normal)), EPS);
+}
+
 struct MicroBrdf {
     Color color;
     float alpha;
@@ -76,5 +83,45 @@ struct MicroBrdf {
     __host__ __device__ float sampling_pdf(const Vec3& dir_prev,
                                            const Vec3& dir_next,
                                            const Vec3& normal) const;
+};
+
+struct MicroBtdf {
+    Color color;
+    float alpha;
+    float ior;
+
+    MicroBtdf(const Color& color, const float roughness, const float ior)
+        : color(color),
+          alpha(clamp(roughness * roughness, 0.001f, 1.f)),
+          ior(ior) {}
+
+    __host__ __device__ Color eval(const Vec3& wi, const Vec3& wo,
+                                   const Vec3& normal, const bool into) const;
+
+    __host__ __device__ Vec3 sample(const Vec3& dir_prev, const Vec3& normal,
+                                    const bool into, Random* rnd) const;
+
+    __host__ __device__ float sampling_pdf(const Vec3& dir_prev,
+                                           const Vec3& dir_next,
+                                           const Vec3& normal,
+                                           const bool into) const;
+
+   private:
+    __host__ __device__ inline float ggx_j(const Vec3& dir_prev,
+                                           const Vec3& dir_next, const Vec3& wm,
+                                           const float ior_prev,
+                                           const float ior_next) const {
+        float r = ior_next / ior_prev;
+        float denom = pow(dot(dir_next, wm) * r + dot(dir_prev, wm), 2);
+        return fabs(dot(dir_next, wm)) * r * r / denom;
+    }
+
+    __host__ __device__ inline Vec3 get_half_vec(const Vec3& dir_prev,
+                                                 const Vec3& dir_next,
+                                                 const float ior_prev,
+                                                 const float ior_next) const {
+        float r = ior_next / ior_prev;
+        return -1.f * normalize(dir_prev + r * dir_next);
+    }
 };
 }  // namespace rmx

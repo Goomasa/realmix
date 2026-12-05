@@ -37,6 +37,12 @@ Bxdf load_mtl(const tinyobj::material_t& obj_mtl, Color* emission) {
             MicroBrdf ggx(kd, roughness);
             return Bxdf(BxdfType::MICROBRDF, BxdfData(ggx));
         } break;
+        case 11: {
+            float roughness = obj_mtl.roughness;
+            float ior = obj_mtl.ior;
+            MicroBtdf ggx(kd, roughness, ior);
+            return Bxdf(BxdfType::MICROBTDF, BxdfData(ggx));
+        } break;
         default: {
             Lambertian lambert(kd);
             return Bxdf(BxdfType::LAMBERTIAN, BxdfData(lambert));

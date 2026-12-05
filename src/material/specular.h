@@ -23,9 +23,11 @@ __host__ __device__ inline Vec3 refraction_vec(const Vec3& dir_prev,
 
 __host__ __device__ inline bool check_refraction(const Vec3& dir_prev,
                                                  const Vec3& normal,
-                                                 const float r_pn) {
-    double d = dot(dir_prev, normal);
-    return 1.f - r_pn * r_pn * (1.f - d * d) >= 0.f;
+                                                 const float ior_prev,
+                                                 const float ior_next) {
+    float r = ior_prev / ior_next;
+    float d = dot(dir_prev, normal);
+    return 1.f - r * r * (1.f - d * d) >= 0.f;
 }
 
 __host__ __device__ inline float reflection_prob(const Vec3& dir_prev,
@@ -100,7 +102,7 @@ struct Glass {
             return ratio * ratio * color * (1.f - reflectance) /
                    fabs(dot(wi, normal));
         } else {
-            bool refractable = check_refraction(wo, normal, ior_o / ior_i);
+            bool refractable = check_refraction(wo, normal, ior_o, ior_i);
             reflectance = refractable ? reflectance : 1.f;
             return color * reflectance / fabs(dot(wi, normal));
         }
@@ -115,7 +117,7 @@ struct Glass {
             ior_prev = ior, ior_next = 1.f;
         }
 
-        if (!check_refraction(dir_prev, normal, ior_prev / ior_next)) {
+        if (!check_refraction(dir_prev, normal, ior_prev, ior_next)) {
             return reflection_vec(dir_prev, normal);
         }
 
@@ -141,7 +143,7 @@ struct Glass {
         if (dot(dir_next, normal) < 0.f) {
             return 1.f - reflection_prob(dir_prev, normal, ior_prev, ior_next);
         } else {
-            if (!check_refraction(dir_prev, normal, ior_prev / ior_next)) {
+            if (!check_refraction(dir_prev, normal, ior_prev, ior_next)) {
                 return 1.f;
             } else {
                 return reflection_prob(dir_prev, normal, ior_prev, ior_next);
