@@ -49,7 +49,7 @@ struct WavefrontState {
 __global__ void generate_kernel(WavefrontState wf_state, const uint32_t spx_u,
                                 const uint32_t spx_v);
 
-__global__ void intersection_kernel(WavefrontState wf_state);
+__global__ void intersection_kernel(WavefrontState wf_state, Color* buffer);
 
 __global__ void material_kernel(WavefrontState wf_state, const uint32_t depth);
 

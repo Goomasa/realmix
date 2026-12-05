@@ -27,21 +27,27 @@ Bxdf load_mtl(const tinyobj::material_t& obj_mtl, Color* emission) {
             Mirror mirror(kd);
             return Bxdf(BxdfType::MIRROR, BxdfData(mirror));
         } break;
-        case 7: {
+        case 5: {
             float ior = obj_mtl.ior;
             Glass glass(kd, ior);
             return Bxdf(BxdfType::GLASS, BxdfData(glass));
         } break;
-        case 9: {
+        case 7: {
             float roughness = obj_mtl.roughness;
             MicroBrdf ggx(kd, roughness);
             return Bxdf(BxdfType::MICROBRDF, BxdfData(ggx));
         } break;
-        case 11: {
+        case 9: {
             float roughness = obj_mtl.roughness;
             float ior = obj_mtl.ior;
             MicroBtdf ggx(kd, roughness, ior);
             return Bxdf(BxdfType::MICROBTDF, BxdfData(ggx));
+        } break;
+        case 11: {
+            float metallic = obj_mtl.metallic;
+            float roughness = obj_mtl.roughness;
+            MixtureBrdf mixture(kd, metallic, 0.5f, roughness);
+            return Bxdf(BxdfType::MIXTURE, BxdfData(mixture));
         } break;
         default: {
             Lambertian lambert(kd);

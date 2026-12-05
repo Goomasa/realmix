@@ -16,7 +16,7 @@ __host__ __device__ Vec3 MicroBrdf::sample(const Vec3& dir_prev,
                                            const Vec3& normal,
                                            Random* rnd) const {
     Vec3 wm = sample_vndf(dir_prev, normal, alpha, false, rnd);
-    return reflection_vec(dir_prev, wm);
+    return wm == INVALID_VEC ? INVALID_VEC : reflection_vec(dir_prev, wm);
 }
 
 __host__ __device__ float MicroBrdf::sampling_pdf(const Vec3& dir_prev,

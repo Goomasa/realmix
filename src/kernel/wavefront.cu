@@ -41,7 +41,7 @@ __global__ void generate_kernel(WavefrontState wf_state, const uint32_t spx_u,
     }
 }
 
-__global__ void intersection_kernel(WavefrontState wf_state) {
+__global__ void intersection_kernel(WavefrontState wf_state, Color* buffer) {
     uint32_t tid = blockDim.x * blockIdx.x + threadIdx.x;
     if (tid >= *wf_state.intersection_queue.valid_count) {
         return;
@@ -52,6 +52,8 @@ __global__ void intersection_kernel(WavefrontState wf_state) {
 
     if (!wf_state.scene.closest_hit(wf_state.path_states.rays[state_idx],
                                     &record)) {
+        Color throughput = wf_state.path_states[state_idx].throughput;
+        accumulate(buffer, state_idx, throughput * wf_state.scene.background);
         return;
     }
 

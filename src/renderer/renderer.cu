@@ -185,7 +185,8 @@ void Renderer::gpu_render() {
 
     for (uint32_t depth = 0; depth < MAX_DEPTH; depth++) {
         // intersection kernel
-        intersection_kernel<<<gridsize, blocksize, 0, stream>>>(wf_state);
+        intersection_kernel<<<gridsize, blocksize, 0, stream>>>(
+            wf_state, buffer.device_buffer);
 
         // emissive geometry kernel
         emissive_kernel<<<gridsize, blocksize, 0, stream>>>(

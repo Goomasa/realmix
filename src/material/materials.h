@@ -4,11 +4,19 @@
 
 #include "diffuse.h"
 #include "ggx.h"
+#include "mixture.h"
 #include "specular.h"
 
 namespace rmx {
 
-enum class BxdfType { LAMBERTIAN, MIRROR, GLASS, MICROBRDF, MICROBTDF };
+enum class BxdfType {
+    LAMBERTIAN,
+    MIRROR,
+    GLASS,
+    MICROBRDF,
+    MICROBTDF,
+    MIXTURE
+};
 
 union BxdfData {
     Lambertian lambert;
@@ -16,12 +24,14 @@ union BxdfData {
     Glass glass;
     MicroBrdf ggx_brdf;
     MicroBtdf ggx_btdf;
+    MixtureBrdf mixture;
 
     BxdfData(const Lambertian& lambert) : lambert(lambert) {}
     BxdfData(const Mirror& mirror) : mirror(mirror) {}
     BxdfData(const Glass& glass) : glass(glass) {}
     BxdfData(const MicroBrdf& ggx) : ggx_brdf(ggx) {}
     BxdfData(const MicroBtdf& ggx) : ggx_btdf(ggx) {}
+    BxdfData(const MixtureBrdf& mixture) : mixture(mixture) {}
 };
 
 struct Bxdf {
@@ -47,6 +57,9 @@ struct Bxdf {
             case BxdfType::MICROBTDF: {
                 return data.ggx_btdf.eval(wi, wo, normal, into);
             } break;
+            case BxdfType::MIXTURE: {
+                return data.mixture.eval(wi, wo, normal);
+            } break;
             default: {
                 // lambertian
                 return data.lambert.eval();
@@ -68,6 +81,9 @@ struct Bxdf {
             } break;
             case BxdfType::MICROBTDF: {
                 return data.ggx_btdf.sample(dir_prev, normal, into, rnd);
+            } break;
+            case BxdfType::MIXTURE: {
+                return data.mixture.sample(dir_prev, normal, rnd);
             } break;
             default: {
                 return data.lambert.sample(normal, rnd);
@@ -94,6 +110,9 @@ struct Bxdf {
                 return data.ggx_btdf.sampling_pdf(dir_prev, dir_next, normal,
                                                   into);
             } break;
+            case BxdfType::MIXTURE: {
+                return data.mixture.sampling_pdf(dir_prev, dir_next, normal);
+            }
             default: {
                 return data.lambert.sampling_pdf(dir_next, normal);
             } break;
