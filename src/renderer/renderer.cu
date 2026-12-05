@@ -164,9 +164,12 @@ void Renderer::gpu_megakernel_render() {
 }
 
 void Renderer::gpu_render() {
+    bool has_bxdf[MATERIAL_NUM] = {false, false, false, false, false, false};
+    host_scene.check_has_bxdf(has_bxdf);
+
     std::vector<void*> kernels = {
         (void*)generate_kernel, (void*)intersection_kernel,
-        (void*)material_kernel, (void*)emissive_kernel,
+        (void*)material_kernel<MicroBtdf>, (void*)emissive_kernel,
         (void*)shadowray_kernel};
     blocksize = get_blocksize(blocksize, kernels);
 
@@ -193,7 +196,35 @@ void Renderer::gpu_render() {
             wf_state, buffer.device_buffer, depth);
 
         // material kernel
-        material_kernel<<<gridsize, blocksize, 0, stream>>>(wf_state, depth);
+        if (has_bxdf[static_cast<uint32_t>(BxdfType::LAMBERTIAN)]) {
+            material_kernel<Lambertian>
+                <<<gridsize, blocksize, 0, stream>>>(wf_state, depth);
+        }
+
+        if (has_bxdf[static_cast<uint32_t>(BxdfType::MIRROR)]) {
+            material_kernel<Mirror>
+                <<<gridsize, blocksize, 0, stream>>>(wf_state, depth);
+        }
+
+        if (has_bxdf[static_cast<uint32_t>(BxdfType::GLASS)]) {
+            material_kernel<Glass>
+                <<<gridsize, blocksize, 0, stream>>>(wf_state, depth);
+        }
+
+        if (has_bxdf[static_cast<uint32_t>(BxdfType::MICROBRDF)]) {
+            material_kernel<MicroBrdf>
+                <<<gridsize, blocksize, 0, stream>>>(wf_state, depth);
+        }
+
+        if (has_bxdf[static_cast<uint32_t>(BxdfType::MICROBTDF)]) {
+            material_kernel<MicroBtdf>
+                <<<gridsize, blocksize, 0, stream>>>(wf_state, depth);
+        }
+
+        if (has_bxdf[static_cast<uint32_t>(BxdfType::MIXTURE)]) {
+            material_kernel<MixtureBrdf>
+                <<<gridsize, blocksize, 0, stream>>>(wf_state, depth);
+        }
 
         // shadow ray kernel
         shadowray_kernel<<<gridsize, blocksize, 0, stream>>>(

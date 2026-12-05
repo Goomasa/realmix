@@ -102,6 +102,12 @@ struct HostScene {
         return lights.size() == 0 ? 0.f : 1.f / (float)lights.size();
     }
 
+    void check_has_bxdf(bool has_bxdf[MATERIAL_NUM]) const {
+        for (const Bxdf& bxdf : bxdfs) {
+            has_bxdf[static_cast<uint32_t>(bxdf.type)] = true;
+        }
+    }
+
    private:
     inline uint32_t search_bxdf(const uint64_t id) const {
         for (uint32_t i = 0; i < bxdfs.size(); i++) {

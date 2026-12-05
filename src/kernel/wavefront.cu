@@ -35,7 +35,7 @@ __global__ void generate_kernel(WavefrontState wf_state, const uint32_t spx_u,
     wf_state.intersection_queue.state_ids[tid] = tid;
     if (tid == 0) {
         wf_state.intersection_queue.reset(resolution_w * resolution_h);
-        wf_state.material_queue.reset();
+        wf_state.material_queue.reset(0);
         wf_state.emissive_queue.reset();
         wf_state.shadowray_queue.reset_counter();
     }
@@ -63,7 +63,8 @@ __global__ void intersection_kernel(WavefrontState wf_state, Color* buffer) {
     if (prim->is_light()) {
         wf_state.emissive_queue.enqueue(state_idx);
     } else {
-        wf_state.material_queue.enqueue(state_idx);
+        const Bxdf* bxdf = &wf_state.scene.bxdfs[prim->bxdf_idx];
+        wf_state.material_queue.enqueue(bxdf, state_idx);
     }
 }
 
@@ -106,17 +107,18 @@ __global__ void emissive_kernel(WavefrontState wf_state, Color* buffer,
     }
 }
 
+template <typename T>
 __global__ void material_kernel(WavefrontState wf_state, const uint32_t depth) {
     uint32_t tid = blockDim.x * blockIdx.x + threadIdx.x;
     if (tid == 0) {
         wf_state.emissive_queue.reset();
     }
 
-    if (tid >= *wf_state.material_queue.valid_count) {
+    if (tid >= wf_state.material_queue.get_valid_count<T>()) {
         return;
     }
 
-    uint32_t state_idx = wf_state.material_queue.state_ids[tid];
+    uint32_t state_idx = wf_state.material_queue.get_state_idx<T>(tid);
     PathState state = wf_state.path_states[state_idx];
     Random rnd = wf_state.rnd_states.rnds[state_idx];
 
@@ -136,11 +138,11 @@ __global__ void material_kernel(WavefrontState wf_state, const uint32_t depth) {
     bool into = dot(orienting_normal, info.normal) > 0.f;
 
     Bxdf* bxdf = &wf_state.scene.bxdfs[prim->bxdf_idx];
-    Vec3 wi = bxdf->sample(wo, orienting_normal, into, &rnd);
+    Vec3 wi = bxdf->sample<T>(wo, orienting_normal, into, &rnd);
 
-    float prev_pdf_bxdf = bxdf->sampling_pdf(wo, wi, orienting_normal, into);
+    float prev_pdf_bxdf = bxdf->sampling_pdf<T>(wo, wi, orienting_normal, into);
     Color new_throughput = state.throughput *
-                           bxdf->eval(wi, wo, orienting_normal, into) *
+                           bxdf->eval<T>(wi, wo, orienting_normal, into) *
                            fabs(dot(orienting_normal, wi));
     new_throughput = new_throughput / (roullete * prev_pdf_bxdf);
 
@@ -169,13 +171,13 @@ __global__ void material_kernel(WavefrontState wf_state, const uint32_t depth) {
             to_light.len2() / fabs(dot(to_light_norm, light_normal));
 
         float pdf_bxdf_to_light =
-            bxdf->sampling_pdf(wo, to_light_norm, orienting_normal, into);
+            bxdf->sampling_pdf<T>(wo, to_light_norm, orienting_normal, into);
 
         if (pdf_bxdf_to_light > 0.f && dot(to_light_norm, light_normal) < 0.f) {
             float mis_weight = 1.f / (pdf_bxdf_to_light + pdf_sample_light);
             Color value =
                 light->emission * state.throughput *
-                bxdf->eval(to_light_norm, wo, orienting_normal, into) *
+                bxdf->eval<T>(to_light_norm, wo, orienting_normal, into) *
                 fabs(dot(orienting_normal, to_light_norm)) * mis_weight /
                 roullete;
 
@@ -188,10 +190,23 @@ __global__ void material_kernel(WavefrontState wf_state, const uint32_t depth) {
     wf_state.rnd_states.rnds[state_idx] = rnd;
 }
 
+template __global__ void material_kernel<Lambertian>(WavefrontState wf_state,
+                                                     const uint32_t depth);
+template __global__ void material_kernel<Mirror>(WavefrontState wf_state,
+                                                 const uint32_t depth);
+template __global__ void material_kernel<Glass>(WavefrontState wf_state,
+                                                const uint32_t depth);
+template __global__ void material_kernel<MicroBrdf>(WavefrontState wf_state,
+                                                    const uint32_t depth);
+template __global__ void material_kernel<MicroBtdf>(WavefrontState wf_state,
+                                                    const uint32_t depth);
+template __global__ void material_kernel<MixtureBrdf>(WavefrontState wf_state,
+                                                      const uint32_t depth);
+
 __global__ void shadowray_kernel(WavefrontState wf_state, Color* buffer) {
     uint32_t tid = blockDim.x * blockIdx.x + threadIdx.x;
     if (tid == 0) {
-        wf_state.material_queue.reset();
+        wf_state.material_queue.reset(0);
     }
 
     if (tid >= *wf_state.shadowray_queue.counter) {

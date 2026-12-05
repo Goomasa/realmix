@@ -14,7 +14,7 @@ struct WavefrontState {
     PathStates path_states;
     RandomStates rnd_states;
     WorkQueue intersection_queue;
-    WorkQueue material_queue;
+    MaterialQueue material_queue;
     WorkQueue emissive_queue;
     ShadowrayQueue shadowray_queue;
 
@@ -32,7 +32,7 @@ struct WavefrontState {
         shadowray_queue = ShadowrayQueue(pixel_num);
         rnd_states = RandomStates(pixel_num);
         intersection_queue = WorkQueue(pixel_num);
-        material_queue = WorkQueue(pixel_num);
+        material_queue = MaterialQueue(pixel_num);
         emissive_queue = WorkQueue(pixel_num);
     }
 
@@ -51,6 +51,7 @@ __global__ void generate_kernel(WavefrontState wf_state, const uint32_t spx_u,
 
 __global__ void intersection_kernel(WavefrontState wf_state, Color* buffer);
 
+template <typename T>
 __global__ void material_kernel(WavefrontState wf_state, const uint32_t depth);
 
 __global__ void emissive_kernel(WavefrontState wf_state, Color* buffer,

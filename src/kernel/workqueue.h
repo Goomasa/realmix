@@ -34,6 +34,152 @@ struct WorkQueue {
     }
 };
 
+struct MaterialQueue {
+    WorkQueue lambert_queue;
+    WorkQueue mirror_queue;
+    WorkQueue glass_queue;
+    WorkQueue ggx_brdf_queue;
+    WorkQueue ggx_btdf_queue;
+    WorkQueue mixture_queue;
+
+    MaterialQueue() {
+        lambert_queue = WorkQueue();
+        mirror_queue = WorkQueue();
+        glass_queue = WorkQueue();
+        ggx_brdf_queue = WorkQueue();
+        ggx_btdf_queue = WorkQueue();
+        mixture_queue = WorkQueue();
+    }
+
+    MaterialQueue(const uint32_t num) {
+        lambert_queue = WorkQueue(num);
+        mirror_queue = WorkQueue(num);
+        glass_queue = WorkQueue(num);
+        ggx_brdf_queue = WorkQueue(num);
+        ggx_btdf_queue = WorkQueue(num);
+        mixture_queue = WorkQueue(num);
+    }
+
+    void cleanup() {
+        lambert_queue.cleanup();
+        mirror_queue.cleanup();
+        glass_queue.cleanup();
+        ggx_brdf_queue.cleanup();
+        ggx_btdf_queue.cleanup();
+        mixture_queue.cleanup();
+    }
+
+    __device__ __forceinline__ void enqueue(const Bxdf* bxdf,
+                                            const uint32_t state_idx) {
+        switch (bxdf->type) {
+            case BxdfType::LAMBERTIAN: {
+                lambert_queue.enqueue(state_idx);
+            } break;
+            case BxdfType::MIRROR: {
+                mirror_queue.enqueue(state_idx);
+            } break;
+            case BxdfType::GLASS: {
+                glass_queue.enqueue(state_idx);
+            } break;
+            case BxdfType::MICROBRDF: {
+                ggx_brdf_queue.enqueue(state_idx);
+            } break;
+            case BxdfType::MICROBTDF: {
+                ggx_btdf_queue.enqueue(state_idx);
+            } break;
+            default: {
+                mixture_queue.enqueue(state_idx);
+            } break;
+        }
+    }
+
+    __device__ __forceinline__ void reset(const uint32_t v) {
+        lambert_queue.reset(v);
+        mirror_queue.reset(v);
+        glass_queue.reset(v);
+        ggx_brdf_queue.reset(v);
+        ggx_btdf_queue.reset(v);
+        mixture_queue.reset(v);
+    }
+
+    template <typename T>
+    __device__ __forceinline__ uint32_t get_valid_count() const {
+        return 0;
+    }
+
+    template <>
+    __device__ __forceinline__ uint32_t get_valid_count<Lambertian>() const {
+        return *lambert_queue.valid_count;
+    }
+
+    template <>
+    __device__ __forceinline__ uint32_t get_valid_count<Mirror>() const {
+        return *mirror_queue.valid_count;
+    }
+
+    template <>
+    __device__ __forceinline__ uint32_t get_valid_count<Glass>() const {
+        return *glass_queue.valid_count;
+    }
+
+    template <>
+    __device__ __forceinline__ uint32_t get_valid_count<MicroBrdf>() const {
+        return *ggx_brdf_queue.valid_count;
+    }
+
+    template <>
+    __device__ __forceinline__ uint32_t get_valid_count<MicroBtdf>() const {
+        return *ggx_btdf_queue.valid_count;
+    }
+
+    template <>
+    __device__ __forceinline__ uint32_t get_valid_count<MixtureBrdf>() const {
+        return *mixture_queue.valid_count;
+    }
+
+    template <typename T>
+    __device__ __forceinline__ uint32_t
+    get_state_idx(const uint32_t tid) const {
+        return 0;
+    }
+
+    template <>
+    __device__ __forceinline__ uint32_t
+    get_state_idx<Lambertian>(const uint32_t tid) const {
+        return lambert_queue.state_ids[tid];
+    }
+
+    template <>
+    __device__ __forceinline__ uint32_t
+    get_state_idx<Mirror>(const uint32_t tid) const {
+        return mirror_queue.state_ids[tid];
+    }
+
+    template <>
+    __device__ __forceinline__ uint32_t
+    get_state_idx<Glass>(const uint32_t tid) const {
+        return glass_queue.state_ids[tid];
+    }
+
+    template <>
+    __device__ __forceinline__ uint32_t
+    get_state_idx<MicroBrdf>(const uint32_t tid) const {
+        return ggx_brdf_queue.state_ids[tid];
+    }
+
+    template <>
+    __device__ __forceinline__ uint32_t
+    get_state_idx<MicroBtdf>(const uint32_t tid) const {
+        return ggx_btdf_queue.state_ids[tid];
+    }
+
+    template <>
+    __device__ __forceinline__ uint32_t
+    get_state_idx<MixtureBrdf>(const uint32_t tid) const {
+        return mixture_queue.state_ids[tid];
+    }
+};
+
 struct WorkCounter {
     uint32_t* count;
 
