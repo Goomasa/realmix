@@ -8,3 +8,5 @@ models/*
 *.bmp
 commands.txt
 *.ncu-rep
+settings/*
+!settings/test-setting.json

@@ -15,8 +15,6 @@ void Renderer::cpu_test_render() const {
     std::vector<Color> image(resolution_w * resolution_h);
     uint32_t pixel_num = resolution_w * resolution_h;
 
-    HitRecord record = HitRecord();
-
 #ifdef _OPENMP
     omp_set_num_threads(8);
 #endif
@@ -27,6 +25,7 @@ void Renderer::cpu_test_render() const {
             Color accumlated = Color();
             uint32_t idx = pixel_num - resolution_w * v - u - 1;
             Random rnd = Random(u * v + u + v);
+            HitRecord record = HitRecord();
 
             for (uint32_t sv = 0; sv < config.supersamples; sv++) {
                 for (uint32_t su = 0; su < config.supersamples; su++) {

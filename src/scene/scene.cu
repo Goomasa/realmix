@@ -1,4 +1,5 @@
 #include "scene.h"
+#include "util/tg3helper.h"
 
 #define TINYOBJLOADER_DISABLE_FAST_FLOAT
 #define TINYOBJLOADER_IMPLEMENTATION
@@ -77,8 +78,6 @@ void HostScene::load_obj(const std::string& filepath,
     const auto& obj_shapes = reader.GetShapes();
     const auto& obj_materials = reader.GetMaterials();
 
-    uint32_t start = primitives.size();
-
     for (const tinyobj::shape_t& obj_shape : obj_shapes) {
         uint32_t offset = 0;
 
@@ -156,6 +155,40 @@ void HostScene::load_obj(const std::string& filepath,
             primitives.emplace_back(std::move(prim));
         }
     }
+    std::cout << "loaded: " << filepath << std::endl;
+}
+
+void HostScene::load_gltf(const std::string& filepath,
+                          const std::string& dirpath, const float scale,
+                          const Vec3& translation) {
+    tg3_parse_options tg_options;
+    tg3_error_stack tg_errors;
+    tg3_model tg_model{};
+
+    tg3_parse_options_init(&tg_options);
+    tg3_error_stack_init(&tg_errors);
+
+    tg_options.images_as_is = 0;
+
+    auto tg_result = tg3_parse_file(
+        &tg_model, &tg_errors, filepath.c_str(),
+        static_cast<uint32_t>(std::strlen(filepath.c_str())), &tg_options);
+
+    if (tg_result != TG3_OK) {
+        for (uint32_t i = 0; i < tg_errors.count; ++i) {
+            std::cerr << (tg_errors.entries[i].message
+                              ? tg_errors.entries[i].message
+                              : "unknown error")
+                      << std::endl;
+        }
+    } else {
+        std::cout << "meshes: " << tg_model.meshes_count << std::endl;
+        std::cout << "nodes: " << tg_model.nodes_count << std::endl;
+    }
+
+    tg3_model_free(&tg_model);
+    tg3_error_stack_free(&tg_errors);
+
     std::cout << "loaded: " << filepath << std::endl;
 }
 }  // namespace rmx

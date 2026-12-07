@@ -1,6 +1,7 @@
 set(exe_file
     main.cu
     util/image.cpp
+    util/tg3helper.cpp
     setting/lexer.cpp
     setting/parser.cpp
     scene/scene.cu
@@ -34,6 +35,7 @@ target_include_directories(rmx PRIVATE
 )
 
 target_link_libraries(rmx PRIVATE OpenMP::OpenMP_CXX)
+target_link_libraries(rmx PRIVATE tinygltf_v3)
 
 set_target_properties(rmx PROPERTIES CUDA_SEPARABLE_COMPILATION ON)
 
