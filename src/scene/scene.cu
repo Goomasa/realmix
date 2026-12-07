@@ -83,7 +83,7 @@ void HostScene::load_obj(const std::string& filepath,
         uint32_t offset = 0;
 
         for (uint32_t f = 0; f < obj_shape.mesh.num_face_vertices.size(); f++) {
-            Vec3 vertices[3];
+            Vertex vertices[3];
 
             for (uint8_t v = 0; v < 3; v++) {
                 const auto idx = obj_shape.mesh.indices[offset + v];
@@ -96,13 +96,27 @@ void HostScene::load_obj(const std::string& filepath,
                 const float ny = obj_attrib.normals[3 * idx.normal_index + 1];
                 const float nz = obj_attrib.normals[3 * idx.normal_index + 2];
 
-                vertices[v] = Point3(vx, vy, vz) * scale + translation;
+                if (idx.texcoord_index != -1) {
+                    const float tu =
+                        obj_attrib.texcoords[2 * idx.texcoord_index + 0];
+                    const float tv =
+                        obj_attrib.texcoords[2 * idx.texcoord_index + 1];
+
+                    vertices[v] =
+                        Vertex(Point3(vx, vy, vz) * scale + translation,
+                               Vec3(nx, ny, nz), Vec2(tu, tv));
+                } else {
+                    vertices[v] =
+                        Vertex(Point3(vx, vy, vz) * scale + translation,
+                               Vec3(nx, ny, nz));
+                }
             }
 
             offset += 3;
 
-            if (vertices[0] == vertices[1] || vertices[1] == vertices[2] ||
-                vertices[2] == vertices[0]) {
+            if (vertices[0].pos == vertices[1].pos ||
+                vertices[1].pos == vertices[2].pos ||
+                vertices[2].pos == vertices[0].pos) {
                 continue;
             }
 

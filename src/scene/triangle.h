@@ -8,36 +8,63 @@
 
 namespace rmx {
 
-struct Triangle {
-    Point3 p, q, r;
+struct Vertex {
+    Point3 pos;
     Vec3 normal;
+    Vec2 texcoord;
+
+    __host__ __device__ Vertex()
+        : pos(Point3()), normal(Vec3(1, 0, 0)), texcoord(Vec2(0.5f)) {}
+
+    __host__ __device__ Vertex(const Point3& pos, const Vec3& normal,
+                               const Vec2& texcoord = Vec2(0.5f))
+        : pos(pos), normal(normal), texcoord(texcoord) {}
+};
+
+struct Triangle {
+    Vertex p, q, r;
+    Vec3 geometry_normal;
     float area;
 
     __host__ __device__ Triangle() {}
 
-    __host__ __device__ Triangle(const Vec3& p, const Vec3& q, const Vec3& r)
+    __host__ __device__ Triangle(const Point3& pos_p, const Point3& pos_q,
+                                 const Point3& pos_r) {
+        geometry_normal = normalize(cross(pos_q - pos_p, pos_r - pos_p));
+
+        p = Vertex(pos_p, geometry_normal);
+        q = Vertex(pos_q, geometry_normal);
+        r = Vertex(pos_r, geometry_normal);
+
+        area = cross(pos_q - pos_p, pos_r - pos_p).len() * 0.5f;
+    }
+
+    __host__ __device__ Triangle(const Vertex& p, const Vertex& q,
+                                 const Vertex& r)
         : p(p), q(q), r(r) {
-        normal = normalize(cross(q - p, r - p));
-        area = cross(q - p, r - p).len() * 0.5;
+        geometry_normal = normalize(cross(q.pos - p.pos, r.pos - p.pos));
+        area = cross(q.pos - p.pos, r.pos - p.pos).len() * 0.5f;
     }
 
     __host__ __device__ bool hit(const Ray& ray, HitRecord* record) const {
-        float dn = dot(ray.dir, normal);
+        float dn = dot(ray.dir, geometry_normal);
         if (fabs(dn) < EPS) {
             return false;
         }
 
-        float t = dot(normal, p - ray.org) / dn;
-        if (t < 0. || t > record->distance) {
+        float t = dot(geometry_normal, p.pos - ray.org) / dn;
+        if (t < 0.f || t > record->distance) {
             return false;
         }
 
-        Point3 pos = ray.org + t * ray.dir;
-        Vec3 p_pos = pos - p;
-        Vec3 pq = q - p, pr = r - p;
+        Point3 hitpoint = ray.org + t * ray.dir;
+        Vec3 p_pos = hitpoint - p.pos;
+        Vec3 pq = q.pos - p.pos, pr = r.pos - p.pos;
 
-        float u = dot(cross(pr, p_pos), normal) / dot(cross(pr, pq), normal);
-        float v = dot(cross(pq, p_pos), normal) / dot(cross(pq, pr), normal);
+        float u = dot(cross(pr, p_pos), geometry_normal) /
+                  dot(cross(pr, pq), geometry_normal);
+        float v = dot(cross(pq, p_pos), geometry_normal) /
+                  dot(cross(pq, pr), geometry_normal);
         if (u + v > 1.f || u < 0.f || v < 0.f) {
             return false;
         }
@@ -59,31 +86,31 @@ struct Triangle {
         }
 
         *pdf *= 1.f / area;
-        return p + (q - p) * r1 + (r - p) * r2;
+        return p.pos + (q.pos - p.pos) * r1 + (r.pos - p.pos) * r2;
     }
 
     __host__ __device__ __forceinline__ HitpointInfo
     get_hitpoint_info(const HitRecord& record, const Ray& ray) const {
         Point3 pos = ray.org + ray.dir * record.distance;
-        return HitpointInfo(pos, normal);
+        return HitpointInfo(pos, geometry_normal);
     }
 
     __host__ __device__ __forceinline__ HitpointInfo
     get_hitpoint_info(const float distance, const Ray& ray) const {
         Point3 pos = ray.org + ray.dir * distance;
-        return HitpointInfo(pos, normal);
+        return HitpointInfo(pos, geometry_normal);
     }
 
     __host__ __device__ __forceinline__ Vec3 get_normal() const {
-        return normal;
+        return geometry_normal;
     }
 
     __host__ __device__ inline AABB get_bbox() const {
-        return AABB(p, q, r).fix();
+        return AABB(p.pos, q.pos, r.pos).fix();
     }
 
     __host__ __device__ __forceinline__ Point3 get_center() const {
-        return (p + q + r) / 3.f;
+        return (p.pos + q.pos + r.pos) / 3.f;
     }
 };
 

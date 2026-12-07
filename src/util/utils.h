@@ -26,6 +26,48 @@ __host__ __device__ __forceinline__ float float_max(const float f1,
     return f1 > f2 ? f1 : f2;
 }
 
+struct Vec2 {
+    float x, y;
+
+    __host__ __device__ Vec2() : x(0), y(0) {}
+
+    __host__ __device__ Vec2(const float c) : x(c), y(c) {}
+
+    __host__ __device__ Vec2(const float x, const float y) : x(x), y(y) {}
+
+    __host__ __device__ inline Vec2 operator+(const Vec2& v) const {
+        return Vec2(x + v.x, y + v.y);
+    }
+
+    __host__ __device__ inline Vec2 operator-(const Vec2& v) const {
+        return Vec2(x - v.x, y - v.y);
+    }
+
+    __host__ __device__ inline Vec2 operator*(const float d) const {
+        return Vec2(x * d, y * d);
+    }
+
+    __host__ __device__ inline Vec2 operator/(const float d) const {
+        return Vec2(x / d, y / d);
+    }
+
+    __host__ __device__ inline Vec2 operator*(const Vec2& v) const {
+        return Vec2(x * v.x, y * v.y);
+    }
+
+    __host__ __device__ inline Vec2 operator/(const Vec2& v) const {
+        return Vec2(x / v.x, y / v.y);
+    }
+
+    __host__ __device__ inline float operator[](const uint8_t i) const {
+        return (&x)[i];
+    }
+};
+
+__host__ __device__ inline Vec2 operator*(const float d, const Vec2& v) {
+    return v * d;
+}
+
 struct Vec3 {
     float x, y, z;
 
