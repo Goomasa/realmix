@@ -93,8 +93,8 @@ void Renderer::set_scene(ObjectNode& node) {
                                         scale, tr);
                 } else if (entry.path().extension() == ".gltf" ||
                            entry.path().extension() == ".glb") {
-                    host_scene.load_gltf(entry.path().string<char>(),
-                                         models_dir, scale, tr);
+                    host_scene.load_gltf(entry.path().string<char>(), scale,
+                                         tr);
                 }
             }
         }

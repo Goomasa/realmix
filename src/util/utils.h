@@ -235,4 +235,95 @@ struct Vec3SOA {
 using Point3SOA = Vec3SOA;
 using ColorSOA = Vec3SOA;
 
+struct Mat4 {
+    float e[4][4];
+
+    Mat4() {
+        for (uint8_t r = 0; r < 4; r++) {
+            for (uint8_t c = 0; c < 4; c++) {
+                e[r][c] = r == c ? 1.f : 0.f;
+            }
+        }
+    }
+
+    Mat4(const float f) {
+        for (uint8_t r = 0; r < 4; r++) {
+            for (uint8_t c = 0; c < 4; c++) {
+                e[r][c] = f;
+            }
+        }
+    }
+
+    inline Mat4 operator*(const Mat4& m) const {
+        Mat4 mat(0.f);
+        for (uint8_t r = 0; r < 4; r++) {
+            for (uint8_t c = 0; c < 4; c++) {
+                mat.e[r][c] = e[r][0] * m.e[0][c] + e[r][1] * m.e[1][c] +
+                              e[r][2] * m.e[2][c] + e[r][3] * m.e[3][c];
+            }
+        }
+        return mat;
+    }
+
+    inline Mat4 transpose() const {
+        Mat4 mat(0.f);
+        for (uint8_t r = 0; r < 4; r++) {
+            for (uint8_t c = 0; c < 4; c++) {
+                mat.e[r][c] = e[c][r];
+            }
+        }
+        return mat;
+    }
+};
+
+inline bool operator==(const Mat4& m1, const Mat4& m2) {
+    for (uint8_t r = 0; r < 4; r++) {
+        for (uint8_t c = 0; c < 4; c++) {
+            if (m1.e[r][c] != m2.e[r][c]) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+inline Vec3 transform(const Vec3& v, const Mat4& m) {
+    float x, y, z;
+    x = v.x * m.e[0][0] + v.y * m.e[0][1] + v.z * m.e[0][2] + m.e[0][3];
+    y = v.x * m.e[1][0] + v.y * m.e[1][1] + v.z * m.e[1][2] + m.e[1][3];
+    z = v.x * m.e[2][0] + v.y * m.e[2][1] + v.z * m.e[2][2] + m.e[2][3];
+    return Vec3(x, y, z);
+}
+
+inline Mat4 scale_mat(const float sx, const float sy, const float sz) {
+    Mat4 m = Mat4();
+    m.e[0][0] = sx;
+    m.e[1][1] = sy;
+    m.e[2][2] = sz;
+    return m;
+}
+
+inline Mat4 translation_mat(const float tx, const float ty, const float tz) {
+    Mat4 m = Mat4();
+    m.e[0][3] = tx;
+    m.e[1][3] = ty;
+    m.e[2][3] = tz;
+    return m;
+}
+
+inline Mat4 rotation_mat(const float qx, const float qy, const float qz,
+                         const float qw) {
+    Mat4 m = Mat4();
+    m.e[0][0] = qw * qw + qx * qx - qy * qy - qz * qz;
+    m.e[0][1] = 2 * (qx * qy - qz * qw);
+    m.e[0][2] = 2 * (qx * qz + qw * qy);
+    m.e[1][0] = 2 * (qx * qy + qz * qw);
+    m.e[1][1] = qw * qw - qx * qx + qy * qy - qz * qz;
+    m.e[1][2] = 2 * (qy * qz - qw * qx);
+    m.e[2][0] = 2 * (qx * qz - qw * qy);
+    m.e[2][1] = 2 * (qy * qz + qw * qx);
+    m.e[2][2] = qw * qw - qx * qx - qy * qy + qz * qz;
+    return m;
+}
+
 }  // namespace rmx

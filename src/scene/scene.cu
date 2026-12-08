@@ -137,7 +137,7 @@ void HostScene::load_obj(const std::string& filepath,
                 }
             } else {
                 if (mtl_idx < 0) {
-                    Lambertian lambert(Color(1.));
+                    Lambertian lambert(Color(1.f));
                     Bxdf bxdf = Bxdf(BxdfType::LAMBERTIAN, BxdfData(lambert),
                                      hashed_id);
                     prim.bxdf_idx = bxdfs.size();
@@ -158,8 +158,7 @@ void HostScene::load_obj(const std::string& filepath,
     std::cout << "loaded: " << filepath << std::endl;
 }
 
-void HostScene::load_gltf(const std::string& filepath,
-                          const std::string& dirpath, const float scale,
+void HostScene::load_gltf(const std::string& filepath, const float scale,
                           const Vec3& translation) {
     tg3_parse_options tg_options;
     tg3_error_stack tg_errors;
@@ -184,6 +183,204 @@ void HostScene::load_gltf(const std::string& filepath,
     } else {
         std::cout << "meshes: " << tg_model.meshes_count << std::endl;
         std::cout << "nodes: " << tg_model.nodes_count << std::endl;
+    }
+
+    uint32_t tg_primitive_id = 0;
+
+    for (uint32_t node_idx = 0; node_idx < tg_model.nodes_count; node_idx++) {
+        const tg3_node& tg_node = tg_model.nodes[node_idx];
+        if (tg_node.mesh == TG3_INDEX_NONE) {
+            continue;
+        }
+
+        const tg3_mesh& tg_mesh = tg_model.meshes[tg_node.mesh];
+
+        for (uint32_t prim_idx = 0; prim_idx < tg_mesh.primitives_count;
+             prim_idx++) {
+            tg_primitive_id++;
+
+            const tg3_primitive& tg_prim = tg_mesh.primitives[prim_idx];
+            const int32_t mode = tg_prim.mode == TG3_INDEX_NONE
+                                     ? TG3_MODE_TRIANGLES
+                                     : tg_prim.mode;
+            if (mode != TG3_MODE_TRIANGLES) {
+                std::cerr << "unsupported mode: " << filepath << std::endl;
+                continue;
+            }
+
+            tg3_accessor tg_positions;
+            const uint8_t* tg_position_data;
+            uint32_t tg_position_stride = sizeof(float) * 3;
+            if (!load_gltf_data(tg_model, tg_prim, &tg_positions,
+                                tg_position_data, &tg_position_stride,
+                                "POSITION", TG3_TYPE_VEC3)) {
+                continue;
+            }
+
+            tg3_accessor tg_normals;
+            const uint8_t* tg_normal_data;
+            uint32_t tg_normal_stride = sizeof(float) * 3;
+            if (!load_gltf_data(tg_model, tg_prim, &tg_normals, tg_normal_data,
+                                &tg_normal_stride, "NORMAL", TG3_TYPE_VEC3)) {
+                continue;
+            }
+
+            tg3_accessor tg_texcoords;
+            const uint8_t* tg_texcoord_data;
+            uint32_t tg_texcoord_stride = sizeof(float) * 2;
+            bool has_texcoord_0 = load_gltf_data(
+                tg_model, tg_prim, &tg_texcoords, tg_texcoord_data,
+                &tg_texcoord_stride, "TEXCOORD_0", TG3_TYPE_VEC2);
+
+            Mat4 transform_mat = get_transform_mat(tg_model, node_idx);
+            Mat4 normal_transform_mat = get_normal_transform_mat(transform_mat);
+            std::vector<Vertex> triangle_verts;
+
+            // no indices
+            if (tg_prim.indices == TG3_INDEX_NONE) {
+                for (uint32_t i = 0; i + 2 < tg_positions.count; i += 3) {
+                    float tmp_position[3], tmp_normal[3], tmp_texcoord[2];
+
+                    for (uint32_t j = 0; j < 3; j++) {
+                        std::memcpy(
+                            &tmp_position,
+                            tg_position_data + (i + j) * tg_position_stride,
+                            sizeof(float) * 3);
+
+                        std::memcpy(&tmp_normal,
+                                    tg_normal_data + (i + j) * tg_normal_stride,
+                                    sizeof(float) * 3);
+
+                        if (has_texcoord_0) {
+                            std::memcpy(
+                                &tmp_texcoord,
+                                tg_texcoord_data + (i + j) * tg_texcoord_stride,
+                                sizeof(float) * 2);
+                        }
+
+                        Vec3 pos(tmp_position[0], tmp_position[1],
+                                 tmp_position[2]);
+                        Vec3 normal(tmp_normal[0], tmp_normal[1],
+                                    tmp_normal[2]);
+                        Vec2 texcoord = has_texcoord_0 ? Vec2(tmp_texcoord[0],
+                                                              tmp_texcoord[1])
+                                                       : Vec2(0.5f);
+
+                        pos =
+                            transform(pos, transform_mat) * scale + translation;
+                        normal =
+                            normalize(transform(normal, normal_transform_mat));
+
+                        triangle_verts.emplace_back(
+                            Vertex(pos, normal, texcoord));
+                    }
+                }
+            } else {
+                const tg3_accessor& tg_indices =
+                    tg_model.accessors[tg_prim.indices];
+                if (tg_indices.type != TG3_TYPE_SCALAR) {
+                    continue;
+                }
+
+                const uint8_t* tg_index_data =
+                    accessor_data(tg_model, tg_indices);
+                if (!tg_index_data) {
+                    continue;
+                }
+
+                const tg3_buffer_view& tg_index_view =
+                    tg_model.buffer_views[tg_indices.buffer_view];
+                const uint32_t tg_index_size =
+                    tg_indices.component_type ==
+                            TG3_COMPONENT_TYPE_UNSIGNED_BYTE
+                        ? 1
+                    : tg_indices.component_type ==
+                            TG3_COMPONENT_TYPE_UNSIGNED_SHORT
+                        ? 2
+                    : tg_indices.component_type ==
+                            TG3_COMPONENT_TYPE_UNSIGNED_INT
+                        ? 4
+                        : 0;
+                if (tg_index_size == 0) {
+                    continue;
+                }
+
+                const uint32_t tg_index_stride = tg_index_view.byte_stride != 0
+                                                     ? tg_index_view.byte_stride
+                                                     : tg_index_size;
+
+                for (uint32_t i = 0; i + 2 < tg_indices.count; i += 3) {
+                    float tmp_position[3], tmp_normal[3], tmp_texcoord[2];
+                    const uint32_t vertex_indices[3] = {
+                        read_tg_index(tg_index_data, i, tg_index_stride,
+                                      tg_indices.component_type),
+                        read_tg_index(tg_index_data, i + 1, tg_index_stride,
+                                      tg_indices.component_type),
+                        read_tg_index(tg_index_data, i + 2, tg_index_stride,
+                                      tg_indices.component_type),
+                    };
+
+                    for (uint32_t j = 0; j < 3; j++) {
+                        if (vertex_indices[j] >= tg_positions.count ||
+                            vertex_indices[j] >= tg_normals.count) {
+                            break;
+                        }
+
+                        std::memcpy(&tmp_position,
+                                    tg_position_data +
+                                        vertex_indices[j] * tg_position_stride,
+                                    sizeof(float) * 3);
+
+                        std::memcpy(&tmp_normal,
+                                    tg_normal_data +
+                                        vertex_indices[j] * tg_normal_stride,
+                                    sizeof(float) * 3);
+
+                        if (has_texcoord_0) {
+                            std::memcpy(
+                                &tmp_texcoord,
+                                tg_texcoord_data +
+                                    vertex_indices[j] * tg_texcoord_stride,
+                                sizeof(float) * 2);
+                        }
+
+                        Vec3 pos(tmp_position[0], tmp_position[1],
+                                 tmp_position[2]);
+                        Vec3 normal(tmp_normal[0], tmp_normal[1],
+                                    tmp_normal[2]);
+                        Vec2 texcoord = has_texcoord_0 ? Vec2(tmp_texcoord[0],
+                                                              tmp_texcoord[1])
+                                                       : Vec2(0.5f);
+
+                        pos =
+                            transform(pos, transform_mat) * scale + translation;
+                        normal =
+                            normalize(transform(normal, normal_transform_mat));
+
+                        triangle_verts.emplace_back(
+                            Vertex(pos, normal, texcoord));
+                    }
+                }
+            }
+
+            uint64_t hashed_id = std::hash<std::string>()(
+                filepath + std::to_string(tg_primitive_id));
+            Color emission = Color();
+            Bxdf bxdf = load_gltf_material(tg_model, tg_prim, &emission);
+            bxdf.hashed_id = hashed_id;
+
+            for (uint32_t tidx = 0; tidx < triangle_verts.size() / 3; tidx++) {
+                Triangle triangle(triangle_verts[tidx * 3],
+                                  triangle_verts[tidx * 3 + 1],
+                                  triangle_verts[tidx * 3 + 2]);
+
+                Primitive prim(triangle, bxdfs.size(), emission,
+                               primitives.size());
+                primitives.emplace_back(std::move(prim));
+            }
+
+            bxdfs.emplace_back(std::move(bxdf));
+        }
     }
 
     tg3_model_free(&tg_model);

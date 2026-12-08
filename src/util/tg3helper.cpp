@@ -53,4 +53,233 @@ uint32_t read_tg_index(const uint8_t* data, uint64_t index, uint32_t stride,
             return UINT32_MAX;
     }
 }
+
+bool load_gltf_data(const tg3_model& tg_model, const tg3_primitive& tg_prim,
+                    tg3_accessor* accessor, const uint8_t*& data,
+                    uint32_t* stride, const std::string& semantic,
+                    const int32_t accessor_type) {
+    int32_t accessor_idx = find_attrib_accessor(tg_prim, semantic);
+    if (accessor_idx == TG3_INDEX_NONE) {
+        return false;
+    }
+
+    *accessor = tg_model.accessors[accessor_idx];
+    if (accessor->component_type != TG3_COMPONENT_TYPE_FLOAT ||
+        accessor->type != accessor_type) {
+        return false;
+    }
+
+    data = accessor_data(tg_model, *accessor);
+    if (!data) {
+        return false;
+    }
+
+    const tg3_buffer_view& tg_position_view =
+        tg_model.buffer_views[accessor->buffer_view];
+    *stride = tg_position_view.byte_stride != 0 ? tg_position_view.byte_stride
+                                                : *stride;
+    return true;
+}
+
+Mat4 get_node_transform_mat(const tg3_node& node) {
+    Mat4 m = Mat4();
+    for (int row = 0; row < 4; ++row) {
+        for (int col = 0; col < 4; ++col) {
+            m.e[row][col] = node.matrix[col * 4 + row];
+        }
+    }
+
+    if (m != Mat4()) {
+        return m;
+    }
+
+    Mat4 tm, sm, rm;
+
+    tm = translation_mat(node.translation[0], node.translation[1],
+                         node.translation[2]);
+
+    rm = rotation_mat(node.rotation[0], node.rotation[1], node.rotation[2],
+                      node.rotation[3]);
+
+    sm = scale_mat(node.scale[0], node.scale[1], node.scale[2]);
+
+    return tm * rm * sm;
+}
+
+Mat4 get_transform_mat(const tg3_model& tg_model, const uint32_t node_idx) {
+    Mat4 m = get_node_transform_mat(tg_model.nodes[node_idx]);
+
+    for (uint32_t i = 0; i < tg_model.nodes_count; i++) {
+        tg3_node parent = tg_model.nodes[i];
+        if (parent.children_count <= 0) {
+            continue;
+        }
+
+        for (uint32_t j = 0; j < parent.children_count; j++) {
+            if (parent.children[j] == node_idx) {
+                m = get_transform_mat(tg_model, i) * m;
+            }
+        }
+    }
+
+    return m;
+}
+
+Mat4 get_normal_transform_mat(const Mat4& m) {
+    float a = m.e[0][0], b = m.e[0][1], c = m.e[0][2];
+    float d = m.e[1][0], e = m.e[1][1], f = m.e[1][2];
+
+    float g = m.e[2][0], h = m.e[2][1], i = m.e[2][2];
+
+    float det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+
+    if (fabs(det) < EPS) {
+        return m;
+    }
+
+    float inv_det = 1.f / det;
+    Mat4 inv = Mat4();
+
+    inv.e[0][0] = (e * i - f * h) * inv_det;
+    inv.e[0][1] = (c * h - b * i) * inv_det;
+    inv.e[0][2] = (b * f - c * e) * inv_det;
+
+    inv.e[1][0] = (f * g - d * i) * inv_det;
+    inv.e[1][1] = (a * i - c * g) * inv_det;
+    inv.e[1][2] = (c * d - a * f) * inv_det;
+
+    inv.e[2][0] = (d * h - e * g) * inv_det;
+    inv.e[2][1] = (b * g - a * h) * inv_det;
+    inv.e[2][2] = (a * e - b * d) * inv_det;
+
+    return inv.transpose();
+}
+
+/* --- gltf material --- */
+
+inline float get_gltf_specular(const tg3_material& tg_mat) {
+    const std::string KHR_EXT_NAME = "KHR_materials_specular";
+    const std::string EXT_OBJECT_KEY1 = "specularFactor";
+    const std::string EXT_OBJECT_KEY2 = "specularColorFactor";
+
+    for (uint32_t i = 0; i < tg_mat.ext.extensions_count; i++) {
+        if (tg_mat.ext.extensions[i].name.data == KHR_EXT_NAME) {
+            const tg3_extension tg_ext = tg_mat.ext.extensions[i];
+
+            for (uint32_t j = 0; j < tg_ext.value.object_count; j++) {
+                const tg3_value& tg_value = tg_ext.value.object_data[j].value;
+
+                if (tg_ext.value.object_data[j].key.data == EXT_OBJECT_KEY1) {
+                    return tg_value.type == TG3_VALUE_INT
+                               ? (float)tg_value.int_val
+                               : (float)tg_value.real_val;
+                } else if (tg_ext.value.object_data[j].key.data ==
+                               EXT_OBJECT_KEY2 &&
+                           tg_value.type == TG3_VALUE_ARRAY) {
+                    return tg_value.array_count > 0
+                               ? (float)tg_value.array_data[0].real_val
+                               : 0.5f;
+                }
+            }
+        }
+    }
+
+    return 0.5f;
+}
+
+inline bool is_transparent(const tg3_material& tg_mat, float* ior) {
+    const std::string KHR_EXT_NAME = "KHR_materials_ior";
+    const std::string EXT_OBJECT_KEY = "ior";
+
+    *ior = 0.f;
+
+    for (uint32_t i = 0; i < tg_mat.ext.extensions_count; i++) {
+        if (tg_mat.ext.extensions[i].name.data == KHR_EXT_NAME) {
+            const tg3_extension tg_ext = tg_mat.ext.extensions[i];
+
+            for (uint32_t j = 0; j < tg_ext.value.object_count; j++) {
+                if (tg_ext.value.object_data[j].key.data == EXT_OBJECT_KEY) {
+                    *ior = (float)tg_ext.value.object_data[j].value.real_val;
+                    break;
+                }
+            }
+        }
+    }
+
+    return *ior > 1.f;
+}
+
+Color get_gltf_emission(const tg3_material& tg_material) {
+    float strength = 1.f;
+    const std::string KHR_EXT_NAME = "KHR_materials_emissive_strength";
+    const std::string EXT_OBJECT_KEY = "emissiveStrength";
+
+    for (uint32_t i = 0; i < tg_material.ext.extensions_count; i++) {
+        if (tg_material.ext.extensions[i].name.data == KHR_EXT_NAME) {
+            const tg3_extension tg_ext = tg_material.ext.extensions[i];
+
+            for (uint32_t j = 0; j < tg_ext.value.object_count; j++) {
+                if (tg_ext.value.object_data[j].key.data == EXT_OBJECT_KEY) {
+                    const tg3_value& tg_value =
+                        tg_ext.value.object_data[j].value;
+                    strength = tg_value.type == 2 ? (float)tg_value.int_val
+                                                  : (float)tg_value.real_val;
+                    break;
+                }
+            }
+        }
+    }
+
+    return Color(tg_material.emissive_factor[0], tg_material.emissive_factor[1],
+                 tg_material.emissive_factor[2]) *
+           strength;
+}
+
+Bxdf load_gltf_material(const tg3_model& tg_model, const tg3_primitive& tg_prim,
+                        Color* emission) {
+    if (tg_prim.material < 0 || tg_prim.material >= tg_model.materials_count) {
+        Color kd = Color(1.f);
+        Lambertian lambert(kd);
+        return Bxdf(BxdfType::LAMBERTIAN, BxdfData(lambert));
+    }
+
+    const tg3_material& tg_material = tg_model.materials[tg_prim.material];
+
+    *emission = get_gltf_emission(tg_material);
+
+    const tg3_pbr_metallic_roughness& tg_pbr_info =
+        tg_material.pbr_metallic_roughness;
+
+    Color base_color = Color(tg_pbr_info.base_color_factor[0],
+                             tg_pbr_info.base_color_factor[1],
+                             tg_pbr_info.base_color_factor[2]);
+    float roughness = tg_pbr_info.roughness_factor;
+    float metallic = tg_pbr_info.metallic_factor;
+    float ior;
+
+    if (is_transparent(tg_material, &ior)) {
+        if (roughness == 0.f) {
+            Glass glass(base_color, ior);
+            return Bxdf(BxdfType::GLASS, glass);
+        } else {
+            MicroBtdf ggx(base_color, roughness, ior);
+            return Bxdf(BxdfType::MICROBTDF, ggx);
+        }
+    } else {
+        if (metallic == 1.f && roughness == 0.f) {
+            Mirror mirror(base_color);
+            return Bxdf(BxdfType::MIRROR, mirror);
+        } else if (metallic == 0. && roughness == 1.) {
+            Lambertian lambert(base_color);
+            return Bxdf(BxdfType::LAMBERTIAN, lambert);
+        } else if (metallic == 1.f) {
+            MicroBrdf ggx(base_color, roughness);
+            return Bxdf(BxdfType::MICROBRDF, ggx);
+        } else {
+            float specular = get_gltf_specular(tg_material);
+            MixtureBrdf mixture(base_color, metallic, specular, roughness);
+            return Bxdf(BxdfType::MIXTURE, mixture);
+        }
+    }
+}
 }  // namespace rmx

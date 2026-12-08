@@ -62,8 +62,8 @@ struct HostScene {
     void load_obj(const std::string& filepath, const std::string& dirpath,
                   const float scale, const Vec3& translation);
 
-    void load_gltf(const std::string& filepath, const std::string& dirpath,
-                   const float scale, const Vec3& translation);
+    void load_gltf(const std::string& filepath, const float scale,
+                   const Vec3& translation);
 
     bool intersect(const Ray& ray, HitRecord* record) const {
         if (primitives.size() == 0) {
