@@ -48,7 +48,7 @@ struct Triangle {
 
     __host__ __device__ bool hit(const Ray& ray, HitRecord* record) const {
         float dn = dot(ray.dir, geometry_normal);
-        if (fabs(dn) < EPS) {
+        if (!(fabs(dn) >= EPS)) {
             return false;
         }
 

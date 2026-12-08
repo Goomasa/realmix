@@ -373,6 +373,9 @@ void HostScene::load_gltf(const std::string& filepath, const float scale,
                 Triangle triangle(triangle_verts[tidx * 3],
                                   triangle_verts[tidx * 3 + 1],
                                   triangle_verts[tidx * 3 + 2]);
+                if (triangle.area <= 0.f) {
+                    continue;
+                }
 
                 Primitive prim(triangle, bxdfs.size(), emission,
                                primitives.size());

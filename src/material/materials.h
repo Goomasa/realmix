@@ -205,7 +205,7 @@ struct Bxdf {
             } break;
             case BxdfType::MIXTURE: {
                 return data.mixture.sampling_pdf(dir_prev, dir_next, normal);
-            }
+            } break;
             default: {
                 return data.lambert.sampling_pdf(dir_next, normal);
             } break;
@@ -260,12 +260,8 @@ struct Bxdf {
         return data.mixture.sampling_pdf(dir_prev, dir_next, normal);
     }
 
-    __host__ __device__ inline bool has_delta() const {
-        if (type == BxdfType::MIRROR || type == BxdfType::GLASS) {
-            return true;
-        } else {
-            return false;
-        }
+    __host__ __device__ __forceinline__ bool has_delta() const {
+        return type == BxdfType::MIRROR || type == BxdfType::GLASS;
     }
 };
 }  // namespace rmx

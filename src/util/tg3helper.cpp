@@ -269,7 +269,7 @@ Bxdf load_gltf_material(const tg3_model& tg_model, const tg3_primitive& tg_prim,
         if (metallic == 1.f && roughness == 0.f) {
             Mirror mirror(base_color);
             return Bxdf(BxdfType::MIRROR, mirror);
-        } else if (metallic == 0. && roughness == 1.) {
+        } else if (metallic == 0.f && roughness == 1.f) {
             Lambertian lambert(base_color);
             return Bxdf(BxdfType::LAMBERTIAN, lambert);
         } else if (metallic == 1.f) {

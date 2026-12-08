@@ -110,9 +110,6 @@ __global__ void emissive_kernel(WavefrontState wf_state, Color* buffer,
 template <typename T>
 __global__ void material_kernel(WavefrontState wf_state, const uint32_t depth) {
     uint32_t tid = blockDim.x * blockIdx.x + threadIdx.x;
-    if (tid == 0) {
-        wf_state.emissive_queue.reset();
-    }
 
     if (tid >= wf_state.material_queue.get_valid_count<T>()) {
         return;
@@ -207,6 +204,7 @@ __global__ void shadowray_kernel(WavefrontState wf_state, Color* buffer) {
     uint32_t tid = blockDim.x * blockIdx.x + threadIdx.x;
     if (tid == 0) {
         wf_state.material_queue.reset(0);
+        wf_state.emissive_queue.reset();
     }
 
     if (tid >= *wf_state.shadowray_queue.counter) {
