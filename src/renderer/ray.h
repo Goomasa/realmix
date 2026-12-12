@@ -63,8 +63,10 @@ struct HitRecord {
 struct HitpointInfo {
     Point3 hitpoint;
     Vec3 normal;
+    Vec3 geometry_normal;
 
-    __host__ __device__ HitpointInfo(const Point3& pos, const Vec3& normal)
-        : hitpoint(pos), normal(normal) {}
+    __host__ __device__ HitpointInfo(const Point3& pos, const Vec3& normal,
+                                     const Vec3& geom_normal)
+        : hitpoint(pos), normal(normal), geometry_normal(geom_normal) {}
 };
 }  // namespace rmx

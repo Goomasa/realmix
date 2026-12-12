@@ -75,7 +75,8 @@ struct MicroBrdf {
         : color(color), alpha(clamp(roughness * roughness, 0.001f, 1.f)) {}
 
     __host__ __device__ Color eval(const Vec3& wi, const Vec3& wo,
-                                   const Vec3& normal) const;
+                                   const Vec3& normal,
+                                   const Vec3& geometry_normal) const;
 
     __host__ __device__ Vec3 sample(const Vec3& dir_prev, const Vec3& normal,
                                     Random* rnd) const;
@@ -96,7 +97,9 @@ struct MicroBtdf {
           ior(ior) {}
 
     __host__ __device__ Color eval(const Vec3& wi, const Vec3& wo,
-                                   const Vec3& normal, const bool into) const;
+                                   const Vec3& normal,
+                                   const Vec3& geometry_normal,
+                                   const bool into) const;
 
     __host__ __device__ Vec3 sample(const Vec3& dir_prev, const Vec3& normal,
                                     const bool into, Random* rnd) const;

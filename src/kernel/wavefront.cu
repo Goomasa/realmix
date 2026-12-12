@@ -83,15 +83,15 @@ __global__ void emissive_kernel(WavefrontState wf_state, Color* buffer,
     uint32_t state_idx = wf_state.emissive_queue.state_ids[tid];
     PathState state = wf_state.path_states[state_idx];
     Primitive* prim = &wf_state.scene.primitives[state.prim_idx];
-    Vec3 prim_normal = prim->shape.get_normal();
+    Point3 light_pos = state.now_ray.org + state.now_ray.dir * state.distance;
+    Vec3 light_normal = prim->shape.get_normal(light_pos);
 
-    if (dot(state.now_ray.dir, prim_normal) < 0.f) {
+    if (dot(state.now_ray.dir, light_normal) < 0.f) {
         if (depth == 0) {
             accumulate(buffer, state_idx, prim->emission * state.throughput);
             return;
         }
 
-        Vec3 light_normal = prim->shape.get_normal();
         float pdf_sample_light = wf_state.scene.pdf_sample_light_uniform() *
                                  prim->shape.pdf_sample_surface_area() *
                                  state.distance * state.distance /
@@ -131,6 +131,11 @@ __global__ void material_kernel(WavefrontState wf_state, const uint32_t depth) {
     Vec3 orienting_normal = dot(info.normal, state.now_ray.dir) < 0.f
                                 ? info.normal
                                 : -1.f * info.normal;
+    Vec3 orienting_geom_normal =
+        dot(state.now_ray.dir, info.geometry_normal) < 0.f
+            ? info.geometry_normal
+            : -1.f * info.geometry_normal;
+
     Vec3 wo = -1.f * state.now_ray.dir;
     bool into = dot(orienting_normal, info.normal) > 0.f;
 
@@ -138,9 +143,10 @@ __global__ void material_kernel(WavefrontState wf_state, const uint32_t depth) {
     Vec3 wi = bxdf->sample<T>(wo, orienting_normal, into, &rnd);
 
     float prev_pdf_bxdf = bxdf->sampling_pdf<T>(wo, wi, orienting_normal, into);
-    Color new_throughput = state.throughput *
-                           bxdf->eval<T>(wi, wo, orienting_normal, into) *
-                           fabs(dot(orienting_normal, wi));
+    Color new_throughput =
+        state.throughput *
+        bxdf->eval<T>(wi, wo, orienting_normal, orienting_geom_normal, into) *
+        fabs(dot(orienting_normal, wi));
     new_throughput = new_throughput / (roullete * prev_pdf_bxdf);
 
     bool has_delta = bxdf->has_delta();
@@ -159,10 +165,11 @@ __global__ void material_kernel(WavefrontState wf_state, const uint32_t depth) {
         uint32_t light_idx =
             wf_state.scene.sample_light_idx(&rnd, &pdf_sample_light);
         Primitive* light = &wf_state.scene.primitives[light_idx];
-        Vec3 light_normal = light->shape.get_normal();
 
-        Vec3 to_light = light->shape.sample_surface(&rnd, &pdf_sample_light) -
-                        info.hitpoint;
+        Point3 light_pos = light->shape.sample_surface(&rnd, &pdf_sample_light);
+        Vec3 light_normal = light->shape.get_normal(light_pos);
+
+        Vec3 to_light = light_pos - info.hitpoint;
         Vec3 to_light_norm = normalize(to_light);
         pdf_sample_light *=
             to_light.len2() / fabs(dot(to_light_norm, light_normal));
@@ -172,11 +179,11 @@ __global__ void material_kernel(WavefrontState wf_state, const uint32_t depth) {
 
         if (pdf_bxdf_to_light > 0.f && dot(to_light_norm, light_normal) < 0.f) {
             float mis_weight = 1.f / (pdf_bxdf_to_light + pdf_sample_light);
-            Color value =
-                light->emission * state.throughput *
-                bxdf->eval<T>(to_light_norm, wo, orienting_normal, into) *
-                fabs(dot(orienting_normal, to_light_norm)) * mis_weight /
-                roullete;
+            Color value = light->emission * state.throughput *
+                          bxdf->eval<T>(to_light_norm, wo, orienting_normal,
+                                        orienting_geom_normal, into) *
+                          fabs(dot(orienting_normal, to_light_norm)) *
+                          mis_weight / roullete;
 
             wf_state.shadowray_queue.set(
                 Ray(info.hitpoint, to_light_norm, state.prim_idx), value,

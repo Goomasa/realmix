@@ -46,26 +46,29 @@ struct Bxdf {
 
     template <typename T = int>
     __host__ __device__ Color eval(const Vec3& wi, const Vec3& wo,
-                                   const Vec3& normal, const bool into) const {
+                                   const Vec3& normal,
+                                   const Vec3& geometry_normal,
+                                   const bool into) const {
         switch (type) {
             case BxdfType::MIRROR: {
-                return data.mirror.eval(wi, normal);
+                return data.mirror.eval(wi, wo, normal, geometry_normal);
             } break;
             case BxdfType::GLASS: {
-                return data.glass.eval(wi, wo, normal, into);
+                return data.glass.eval(wi, wo, normal, geometry_normal, into);
             } break;
             case BxdfType::MICROBRDF: {
-                return data.ggx_brdf.eval(wi, wo, normal);
+                return data.ggx_brdf.eval(wi, wo, normal, geometry_normal);
             } break;
             case BxdfType::MICROBTDF: {
-                return data.ggx_btdf.eval(wi, wo, normal, into);
+                return data.ggx_btdf.eval(wi, wo, normal, geometry_normal,
+                                          into);
             } break;
             case BxdfType::MIXTURE: {
-                return data.mixture.eval(wi, wo, normal);
+                return data.mixture.eval(wi, wo, normal, geometry_normal);
             } break;
             default: {
                 // lambertian
-                return data.lambert.eval();
+                return data.lambert.eval(wi, wo, normal, geometry_normal);
             } break;
         }
     }
@@ -73,43 +76,49 @@ struct Bxdf {
     template <>
     __host__ __device__ Color eval<Lambertian>(const Vec3& wi, const Vec3& wo,
                                                const Vec3& normal,
+                                               const Vec3& geometry_normal,
                                                const bool into) const {
-        return data.lambert.eval();
+        return data.lambert.eval(wi, wo, normal, geometry_normal);
     }
 
     template <>
     __host__ __device__ Color eval<Mirror>(const Vec3& wi, const Vec3& wo,
                                            const Vec3& normal,
+                                           const Vec3& geometry_normal,
                                            const bool into) const {
-        return data.mirror.eval(wi, normal);
+        return data.mirror.eval(wi, wo, normal, geometry_normal);
     }
 
     template <>
     __host__ __device__ Color eval<Glass>(const Vec3& wi, const Vec3& wo,
                                           const Vec3& normal,
+                                          const Vec3& geometry_normal,
                                           const bool into) const {
-        return data.glass.eval(wi, wo, normal, into);
+        return data.glass.eval(wi, wo, normal, geometry_normal, into);
     }
 
     template <>
     __host__ __device__ Color eval<MicroBrdf>(const Vec3& wi, const Vec3& wo,
                                               const Vec3& normal,
+                                              const Vec3& geometry_normal,
                                               const bool into) const {
-        return data.ggx_brdf.eval(wi, wo, normal);
+        return data.ggx_brdf.eval(wi, wo, normal, geometry_normal);
     }
 
     template <>
     __host__ __device__ Color eval<MicroBtdf>(const Vec3& wi, const Vec3& wo,
                                               const Vec3& normal,
+                                              const Vec3& geometry_normal,
                                               const bool into) const {
-        return data.ggx_btdf.eval(wi, wo, normal, into);
+        return data.ggx_btdf.eval(wi, wo, normal, geometry_normal, into);
     }
 
     template <>
     __host__ __device__ Color eval<MixtureBrdf>(const Vec3& wi, const Vec3& wo,
                                                 const Vec3& normal,
+                                                const Vec3& geometry_normal,
                                                 const bool into) const {
-        return data.mixture.eval(wi, wo, normal);
+        return data.mixture.eval(wi, wo, normal, geometry_normal);
     }
 
     template <typename T = int>

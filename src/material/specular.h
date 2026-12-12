@@ -2,6 +2,7 @@
 
 #include <cuda_runtime.h>
 
+#include "diffuse.h"
 #include "util/random.h"
 #include "util/utils.h"
 
@@ -64,9 +65,13 @@ struct Mirror {
     Color color;
     Mirror(const Color& color) : color(color) {}
 
-    __host__ __device__ inline Color eval(const Vec3& wi,
-                                          const Vec3& normal) const {
-        return color / fabs(dot(wi, normal));
+    __host__ __device__ inline Color eval(const Vec3& wi, const Vec3& wo,
+                                          const Vec3& normal,
+                                          const Vec3& geometry_normal) const {
+        return check_light_leak(wi, wo, normal, geometry_normal) &&
+                       check_block_surface(wi, wo, geometry_normal)
+                   ? color / fabs(dot(wi, normal))
+                   : 0.f;
     }
 
     __host__ __device__ inline Vec3 sample(const Vec3& dir_prev,
@@ -75,7 +80,7 @@ struct Mirror {
     }
 
     __host__ __device__ __forceinline__ float sampling_pdf() const {
-        return 1.;
+        return 1.f;
     }
 };
 
@@ -86,7 +91,9 @@ struct Glass {
     Glass(const Color& color, const float ior) : color(color), ior(ior) {}
 
     __host__ __device__ Color eval(const Vec3& wi, const Vec3& wo,
-                                   const Vec3& normal, const bool into) const {
+                                   const Vec3& normal,
+                                   const Vec3& geometry_normal,
+                                   const bool into) const {
         float ior_i, ior_o;
         if (into) {
             ior_i = ior, ior_o = 1.f;
@@ -99,12 +106,23 @@ struct Glass {
 
         if (dot(wi, normal) < 0.f) {
             // refract
-            return ratio * ratio * color * (1.f - reflectance) /
-                   fabs(dot(wi, normal));
+            if (check_light_leak(wi, wo, normal, geometry_normal) &&
+                !check_block_surface(wi, wo, geometry_normal)) {
+                return ratio * ratio * color * (1.f - reflectance) /
+                       fabs(dot(wi, normal));
+            } else {
+                return 0.f;
+            }
         } else {
             bool refractable = check_refraction(wo, normal, ior_o, ior_i);
             reflectance = refractable ? reflectance : 1.f;
-            return color * reflectance / fabs(dot(wi, normal));
+
+            if (check_light_leak(wi, wo, normal, geometry_normal) &&
+                check_block_surface(wi, wo, geometry_normal)) {
+                return color * reflectance / fabs(dot(wi, normal));
+            } else {
+                return 0.f;
+            }
         }
     }
 

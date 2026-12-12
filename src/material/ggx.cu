@@ -3,13 +3,19 @@
 namespace rmx {
 
 __host__ __device__ Color MicroBrdf::eval(const Vec3& wi, const Vec3& wo,
-                                          const Vec3& normal) const {
+                                          const Vec3& normal,
+                                          const Vec3& geometry_normal) const {
     Vec3 wm = normalize(wi + wo);
     float denom = float_max(4.f * fabs(dot(wo, normal) * dot(wi, normal)), EPS);
     Color fresnel = schlick_fresnel(color, wi, wm);
 
-    return fresnel * ggx_g2(wi, wo, normal, alpha) * ggx_d(wm, normal, alpha) /
-           denom;
+    if (check_light_leak(wi, wo, normal, geometry_normal) &&
+        check_block_surface(wi, wo, geometry_normal)) {
+        return fresnel * ggx_g2(wi, wo, normal, alpha) *
+               ggx_d(wm, normal, alpha) / denom;
+    } else {
+        return 0.f;
+    }
 }
 
 __host__ __device__ Vec3 MicroBrdf::sample(const Vec3& dir_prev,
@@ -29,6 +35,7 @@ __host__ __device__ float MicroBrdf::sampling_pdf(const Vec3& dir_prev,
 
 __host__ __device__ Color MicroBtdf::eval(const Vec3& wi, const Vec3& wo,
                                           const Vec3& normal,
+                                          const Vec3& geometry_normal,
                                           const bool into) const {
     float ior_i, ior_o;
     if (into) {
@@ -48,8 +55,14 @@ __host__ __device__ Color MicroBtdf::eval(const Vec3& wi, const Vec3& wo,
                   fabs(dot(wi, normal) * dot(wo, normal));
         float denom = float_max(pow(dot(wi, wm) + ratio * dot(wo, wm), 2), EPS);
 
-        return color * c * (1.f - reflectance) * ggx_g2(wi, wo, normal, alpha) *
-               ggx_d(wm, normal, alpha) * ratio * ratio / denom;
+        if (check_light_leak(wi, wo, normal, geometry_normal) &&
+            !check_block_surface(wi, wo, geometry_normal)) {
+            return color * c * (1.f - reflectance) *
+                   ggx_g2(wi, wo, normal, alpha) * ggx_d(wm, normal, alpha) *
+                   ratio * ratio / denom;
+        } else {
+            return 0.f;
+        }
     } else {
         // reflect
         Vec3 wm = normalize(wi + wo);
@@ -60,8 +73,13 @@ __host__ __device__ Color MicroBtdf::eval(const Vec3& wi, const Vec3& wo,
         float denom =
             float_max(4 * fabs(dot(wo, normal) * dot(wi, normal)), EPS);
 
-        return color * reflectance * ggx_g2(wi, wo, normal, alpha) *
-               ggx_d(wm, normal, alpha) / denom;
+        if (check_light_leak(wi, wo, normal, geometry_normal) &&
+            check_block_surface(wi, wo, geometry_normal)) {
+            return color * reflectance * ggx_g2(wi, wo, normal, alpha) *
+                   ggx_d(wm, normal, alpha) / denom;
+        } else {
+            return 0.f;
+        }
     }
 }
 

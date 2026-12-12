@@ -8,7 +8,7 @@ __host__ Color cpu_integrate(const HostScene& scene, const Ray& ray,
     HitRecord record, test_record;
     Color throughput(1.f);
     float prev_pdf_bxdf = 1.f;
-    Vec3 orienting_normal, wo;
+    Vec3 orienting_normal, orienting_geom_normal, wo;
     bool prev_specular = false;
     Color value = Color();
 
@@ -50,9 +50,12 @@ __host__ Color cpu_integrate(const HostScene& scene, const Ray& ray,
         }
         throughput = throughput / roullete;
 
-        orienting_normal = dot(now_ray.dir, info.normal) < 0.
+        orienting_normal = dot(now_ray.dir, info.normal) < 0.f
                                ? info.normal
                                : -1.f * info.normal;
+        orienting_geom_normal = dot(now_ray.dir, info.geometry_normal) < 0.f
+                                    ? info.geometry_normal
+                                    : -1.f * info.geometry_normal;
         wo = -1.f * now_ray.dir;
         bool into = dot(orienting_normal, info.normal) > 0.f;
 
@@ -73,7 +76,7 @@ __host__ Color cpu_integrate(const HostScene& scene, const Ray& ray,
             float pdf_bxdf =
                 bxdf->sampling_pdf(wo, to_light_norm, orienting_normal, into);
             scene.intersect(test_ray, &test_record);
-            Vec3 light_normal = light->shape.get_normal();
+            Vec3 light_normal = light->shape.get_normal(pos_on_light);
 
             if (pdf_bxdf > 0.f && test_record.id == light_id &&
                 dot(light_normal, to_light_norm) < 0.f) {
@@ -83,7 +86,8 @@ __host__ Color cpu_integrate(const HostScene& scene, const Ray& ray,
 
                 Color tmp_throughput =
                     throughput *
-                    bxdf->eval(to_light_norm, wo, orienting_normal, into) *
+                    bxdf->eval(to_light_norm, wo, orienting_normal,
+                               orienting_geom_normal, into) *
                     fabs(dot(to_light_norm, orienting_normal));
 
                 value = value + light->emission * mis_weight * tmp_throughput;
@@ -93,8 +97,10 @@ __host__ Color cpu_integrate(const HostScene& scene, const Ray& ray,
         Vec3 wi = bxdf->sample(wo, orienting_normal, into, rnd);
         now_ray = Ray(info.hitpoint, wi, record.id);
 
-        throughput = throughput * bxdf->eval(wi, wo, orienting_normal, into) *
-                     fabs(dot(wi, orienting_normal));
+        throughput =
+            throughput *
+            bxdf->eval(wi, wo, orienting_normal, orienting_geom_normal, into) *
+            fabs(dot(wi, orienting_normal));
 
         if (throughput.is_lezero()) {
             break;
@@ -114,7 +120,7 @@ __device__ Color megakernel_integrate(DeviceScene* scene, const Ray& ray,
     HitRecord record, test_record;
     Color throughput(1.f);
     float prev_pdf_bxdf = 1.f;
-    Vec3 orienting_normal, wo;
+    Vec3 orienting_normal, orienting_geom_normal, wo;
     bool prev_specular = false;
     Color value = Color();
 
@@ -159,6 +165,9 @@ __device__ Color megakernel_integrate(DeviceScene* scene, const Ray& ray,
         orienting_normal = dot(now_ray.dir, info.normal) < 0.
                                ? info.normal
                                : -1.f * info.normal;
+        orienting_geom_normal = dot(now_ray.dir, info.geometry_normal) < 0.f
+                                    ? info.geometry_normal
+                                    : -1.f * info.geometry_normal;
         wo = -1.f * now_ray.dir;
         bool into = dot(orienting_normal, info.normal) > 0.f;
 
@@ -178,7 +187,7 @@ __device__ Color megakernel_integrate(DeviceScene* scene, const Ray& ray,
 
             float pdf_bxdf =
                 bxdf->sampling_pdf(wo, to_light_norm, orienting_normal, into);
-            Vec3 light_normal = light->shape.get_normal();
+            Vec3 light_normal = light->shape.get_normal(pos_on_light);
 
             if (pdf_bxdf > 0.f &&
                 !scene->any_hit(test_ray, &test_record, light_id) &&
@@ -190,7 +199,8 @@ __device__ Color megakernel_integrate(DeviceScene* scene, const Ray& ray,
 
                 Color tmp_throughput =
                     throughput *
-                    bxdf->eval(to_light_norm, wo, orienting_normal, into) *
+                    bxdf->eval(to_light_norm, wo, orienting_normal,
+                               orienting_geom_normal, into) *
                     fabs(dot(to_light_norm, orienting_normal));
 
                 value = value + light->emission * (mis_weight * tmp_throughput /
@@ -201,8 +211,10 @@ __device__ Color megakernel_integrate(DeviceScene* scene, const Ray& ray,
         Vec3 wi = bxdf->sample(wo, orienting_normal, into, rnd);
         now_ray = Ray(info.hitpoint, wi, record.id);
 
-        throughput = throughput * bxdf->eval(wi, wo, orienting_normal, into) *
-                     fabs(dot(wi, orienting_normal));
+        throughput =
+            throughput *
+            bxdf->eval(wi, wo, orienting_normal, orienting_geom_normal, into) *
+            fabs(dot(wi, orienting_normal));
 
         if (throughput.is_lezero()) {
             break;

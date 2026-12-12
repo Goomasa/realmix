@@ -77,7 +77,8 @@ struct Triangle {
         return 1.f / area;
     }
 
-    __host__ __device__ Point3 sample_surface(Random* rnd, float* pdf) const {
+    __host__ __device__ inline Point3 sample_surface(Random* rnd,
+                                                     float* pdf) const {
         float r1 = rnd->gen();
         float r2 = rnd->gen();
         if (r1 + r2 > 1.f) {
@@ -89,20 +90,23 @@ struct Triangle {
         return p.pos + (q.pos - p.pos) * r1 + (r.pos - p.pos) * r2;
     }
 
+    __host__ __device__ __forceinline__ Vec3
+    get_normal(const Point3& pos) const {
+        Vec2 uv = get_geometry_uv(pos);
+        return normalize((1.f - uv.x - uv.y) * p.normal + uv.x * q.normal +
+                         uv.y * r.normal);
+    }
+
     __host__ __device__ __forceinline__ HitpointInfo
     get_hitpoint_info(const HitRecord& record, const Ray& ray) const {
         Point3 pos = ray.org + ray.dir * record.distance;
-        return HitpointInfo(pos, geometry_normal);
+        return HitpointInfo(pos, get_normal(pos), geometry_normal);
     }
 
     __host__ __device__ __forceinline__ HitpointInfo
     get_hitpoint_info(const float distance, const Ray& ray) const {
         Point3 pos = ray.org + ray.dir * distance;
-        return HitpointInfo(pos, geometry_normal);
-    }
-
-    __host__ __device__ __forceinline__ Vec3 get_normal() const {
-        return geometry_normal;
+        return HitpointInfo(pos, get_normal(pos), geometry_normal);
     }
 
     __host__ __device__ inline AABB get_bbox() const {
@@ -111,6 +115,19 @@ struct Triangle {
 
     __host__ __device__ __forceinline__ Point3 get_center() const {
         return (p.pos + q.pos + r.pos) / 3.f;
+    }
+
+   private:
+    __host__ __device__ inline Vec2 get_geometry_uv(const Point3& pos) const {
+        Vec3 p_pos = pos - p.pos;
+        Vec3 pq = q.pos - p.pos, pr = r.pos - p.pos;
+
+        float u = dot(cross(pr, p_pos), geometry_normal) /
+                  dot(cross(pr, pq), geometry_normal);
+        float v = dot(cross(pq, p_pos), geometry_normal) /
+                  dot(cross(pq, pr), geometry_normal);
+
+        return Vec2(u, v);
     }
 };
 

@@ -21,7 +21,8 @@ struct MixtureBrdf {
     }
 
     __host__ __device__ Color eval(const Vec3& wi, const Vec3& wo,
-                                   const Vec3& normal) const {
+                                   const Vec3& normal,
+                                   const Vec3& geometry_normal) const {
         Vec3 wm = normalize(wi + wo);
         float denom = fmax(4 * fabs(dot(wo, normal) * dot(wi, normal)), EPS);
         Color fresnel = schlick_fresnel(fs0(color), wi, wm);
@@ -30,7 +31,12 @@ struct MixtureBrdf {
                       ggx_d(wm, normal, alpha) / denom;
         Color f_diff = color * PI_INV;
 
-        return (1.f - metallic) * f_diff + f_ggx;
+        if (check_light_leak(wi, wo, normal, geometry_normal) &&
+            check_block_surface(wi, wo, geometry_normal)) {
+            return (1.f - metallic) * f_diff + f_ggx;
+        } else {
+            return 0.f;
+        }
     }
 
     __host__ __device__ Vec3 sample(const Vec3& dir_prev, const Vec3& normal,
