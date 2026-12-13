@@ -100,13 +100,25 @@ struct Triangle {
     __host__ __device__ __forceinline__ HitpointInfo
     get_hitpoint_info(const HitRecord& record, const Ray& ray) const {
         Point3 pos = ray.org + ray.dir * record.distance;
-        return HitpointInfo(pos, get_normal(pos), geometry_normal);
+        Vec2 uv = get_geometry_uv(pos);
+        Vec3 normal = normalize((1.f - uv.x - uv.y) * p.normal +
+                                uv.x * q.normal + uv.y * r.normal);
+        Vec2 texcoord = (1.f - uv.x - uv.y) * p.texcoord + uv.x * q.texcoord +
+                        uv.y * r.texcoord;
+
+        return HitpointInfo(pos, normal, geometry_normal, texcoord);
     }
 
     __host__ __device__ __forceinline__ HitpointInfo
     get_hitpoint_info(const float distance, const Ray& ray) const {
         Point3 pos = ray.org + ray.dir * distance;
-        return HitpointInfo(pos, get_normal(pos), geometry_normal);
+        Vec2 uv = get_geometry_uv(pos);
+        Vec3 normal = normalize((1.f - uv.x - uv.y) * p.normal +
+                                uv.x * q.normal + uv.y * r.normal);
+        Vec2 texcoord = (1.f - uv.x - uv.y) * p.texcoord + uv.x * q.texcoord +
+                        uv.y * r.texcoord;
+
+        return HitpointInfo(pos, normal, geometry_normal, texcoord);
     }
 
     __host__ __device__ inline AABB get_bbox() const {

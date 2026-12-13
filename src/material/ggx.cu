@@ -2,8 +2,8 @@
 
 namespace rmx {
 
-__host__ __device__ Color MicroBrdf::eval(const Vec3& wi, const Vec3& wo,
-                                          const Vec3& normal,
+__host__ __device__ Color MicroBrdf::eval(const Color& color, const Vec3& wi,
+                                          const Vec3& wo, const Vec3& normal,
                                           const Vec3& geometry_normal) const {
     Vec3 wm = normalize(wi + wo);
     float denom = float_max(4.f * fabs(dot(wo, normal) * dot(wi, normal)), EPS);
@@ -33,8 +33,8 @@ __host__ __device__ float MicroBrdf::sampling_pdf(const Vec3& dir_prev,
            fabs(dot(dir_prev, normal));
 }
 
-__host__ __device__ Color MicroBtdf::eval(const Vec3& wi, const Vec3& wo,
-                                          const Vec3& normal,
+__host__ __device__ Color MicroBtdf::eval(const Color& color, const Vec3& wi,
+                                          const Vec3& wo, const Vec3& normal,
                                           const Vec3& geometry_normal,
                                           const bool into) const {
     float ior_i, ior_o;

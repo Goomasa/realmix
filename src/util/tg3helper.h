@@ -28,5 +28,5 @@ Mat4 get_transform_mat(const tg3_model& tg_model, const uint32_t node_idx);
 Mat4 get_normal_transform_mat(const Mat4& m);
 
 Bxdf load_gltf_material(const tg3_model& tg_model, const tg3_primitive& tg_prim,
-                        Color* emission);
+                        Color* emission, const uint64_t id);
 }  // namespace rmx

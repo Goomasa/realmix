@@ -236,11 +236,10 @@ Color get_gltf_emission(const tg3_material& tg_material) {
 }
 
 Bxdf load_gltf_material(const tg3_model& tg_model, const tg3_primitive& tg_prim,
-                        Color* emission) {
+                        Color* emission, const uint64_t id) {
     if (tg_prim.material < 0 || tg_prim.material >= tg_model.materials_count) {
-        Color kd = Color(1.f);
-        Lambertian lambert(kd);
-        return Bxdf(BxdfType::LAMBERTIAN, BxdfData(lambert));
+        Lambertian lambert = Lambertian();
+        return Bxdf(BxdfType::LAMBERTIAN, BxdfData(lambert), id, Color(1.f));
     }
 
     const tg3_material& tg_material = tg_model.materials[tg_prim.material];
@@ -259,26 +258,26 @@ Bxdf load_gltf_material(const tg3_model& tg_model, const tg3_primitive& tg_prim,
 
     if (is_transparent(tg_material, &ior)) {
         if (roughness == 0.f) {
-            Glass glass(base_color, ior);
-            return Bxdf(BxdfType::GLASS, glass);
+            Glass glass(ior);
+            return Bxdf(BxdfType::GLASS, glass, id, base_color);
         } else {
-            MicroBtdf ggx(base_color, roughness, ior);
-            return Bxdf(BxdfType::MICROBTDF, ggx);
+            MicroBtdf ggx(roughness, ior);
+            return Bxdf(BxdfType::MICROBTDF, ggx, id, base_color);
         }
     } else {
         if (metallic == 1.f && roughness == 0.f) {
-            Mirror mirror(base_color);
-            return Bxdf(BxdfType::MIRROR, mirror);
+            Mirror mirror = Mirror();
+            return Bxdf(BxdfType::MIRROR, mirror, id, base_color);
         } else if (metallic == 0.f && roughness == 1.f) {
-            Lambertian lambert(base_color);
-            return Bxdf(BxdfType::LAMBERTIAN, lambert);
+            Lambertian lambert = Lambertian();
+            return Bxdf(BxdfType::LAMBERTIAN, lambert, id, base_color);
         } else if (metallic == 1.f) {
-            MicroBrdf ggx(base_color, roughness);
-            return Bxdf(BxdfType::MICROBRDF, ggx);
+            MicroBrdf ggx(roughness);
+            return Bxdf(BxdfType::MICROBRDF, ggx, id, base_color);
         } else {
             float specular = get_gltf_specular(tg_material);
-            MixtureBrdf mixture(base_color, metallic, specular, roughness);
-            return Bxdf(BxdfType::MIXTURE, mixture);
+            MixtureBrdf mixture(metallic, specular, roughness);
+            return Bxdf(BxdfType::MIXTURE, mixture, id, base_color);
         }
     }
 }

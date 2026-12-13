@@ -1,7 +1,7 @@
 set(exe_file
     main.cu
-    util/image.cpp
-    util/tg3helper.cpp
+    util/image.cu
+    util/tg3helper.cu
     setting/lexer.cpp
     setting/parser.cpp
     scene/scene.cu

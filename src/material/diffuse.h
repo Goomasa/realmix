@@ -40,12 +40,10 @@ __host__ __device__ inline bool check_block_surface(
 }
 
 struct Lambertian {
-    Color color;
-
-    Lambertian(const Color& color) : color(color) {}
+    Lambertian() {}
 
     __host__ __device__ __forceinline__ Color
-    eval(const Vec3& wi, const Vec3& wo, const Vec3& normal,
+    eval(const Color& color, const Vec3& wi, const Vec3& wo, const Vec3& normal,
          const Vec3& geometry_normal) const {
         return check_light_leak(wi, wo, normal, geometry_normal)
                    ? color * PI_INV

@@ -18,9 +18,6 @@ __host__ __device__ inline float roullete_prob(const uint32_t depth) {
     }
 }
 
-__host__ Color cpu_integrate(const HostScene& scene, const Ray& ray,
-                             Random* rnd);
-
 __device__ Color megakernel_integrate(DeviceScene* scene, const Ray& ray,
                                       Random* rnd);
 }  // namespace rmx

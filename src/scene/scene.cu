@@ -13,46 +13,47 @@ inline Color load_mtl_emission(const tinyobj::material_t& obj_mtl) {
     return Vec3(obj_mtl.emission[0], obj_mtl.emission[1], obj_mtl.emission[2]);
 }
 
-Bxdf load_mtl(const tinyobj::material_t& obj_mtl, Color* emission) {
+Bxdf load_mtl(const tinyobj::material_t& obj_mtl, Color* emission,
+              const uint64_t id) {
     Color kd(obj_mtl.diffuse[0], obj_mtl.diffuse[1], obj_mtl.diffuse[2]);
     Color ke(obj_mtl.emission[0], obj_mtl.emission[1], obj_mtl.emission[2]);
 
     if (ke.max() > EPS) {
-        BxdfData data(Lambertian(Color(1.)));
+        Lambertian lambert = Lambertian();
         *emission = ke;
-        return Bxdf(BxdfType::LAMBERTIAN, data);
+        return Bxdf(BxdfType::LAMBERTIAN, BxdfData(lambert), id, Color(1.f));
     }
 
     switch (obj_mtl.illum) {
         case 3: {
-            Mirror mirror(kd);
-            return Bxdf(BxdfType::MIRROR, BxdfData(mirror));
+            Mirror mirror = Mirror();
+            return Bxdf(BxdfType::MIRROR, BxdfData(mirror), id, kd);
         } break;
         case 5: {
             float ior = obj_mtl.ior;
-            Glass glass(kd, ior);
-            return Bxdf(BxdfType::GLASS, BxdfData(glass));
+            Glass glass(ior);
+            return Bxdf(BxdfType::GLASS, BxdfData(glass), id, kd);
         } break;
         case 7: {
             float roughness = obj_mtl.roughness;
-            MicroBrdf ggx(kd, roughness);
-            return Bxdf(BxdfType::MICROBRDF, BxdfData(ggx));
+            MicroBrdf ggx(roughness);
+            return Bxdf(BxdfType::MICROBRDF, BxdfData(ggx), id, kd);
         } break;
         case 9: {
             float roughness = obj_mtl.roughness;
             float ior = obj_mtl.ior;
-            MicroBtdf ggx(kd, roughness, ior);
-            return Bxdf(BxdfType::MICROBTDF, BxdfData(ggx));
+            MicroBtdf ggx(roughness, ior);
+            return Bxdf(BxdfType::MICROBTDF, BxdfData(ggx), id, kd);
         } break;
         case 11: {
             float metallic = obj_mtl.metallic;
             float roughness = obj_mtl.roughness;
-            MixtureBrdf mixture(kd, metallic, 0.5f, roughness);
-            return Bxdf(BxdfType::MIXTURE, BxdfData(mixture));
+            MixtureBrdf mixture(metallic, 0.5f, roughness);
+            return Bxdf(BxdfType::MIXTURE, BxdfData(mixture), id, kd);
         } break;
         default: {
-            Lambertian lambert(kd);
-            return Bxdf(BxdfType::LAMBERTIAN, BxdfData(lambert));
+            Lambertian lambert = Lambertian();
+            return Bxdf(BxdfType::LAMBERTIAN, BxdfData(lambert), id, kd);
         } break;
     }
 }
@@ -137,15 +138,15 @@ void HostScene::load_obj(const std::string& filepath,
                 }
             } else {
                 if (mtl_idx < 0) {
-                    Lambertian lambert(Color(1.f));
+                    Lambertian lambert = Lambertian();
                     Bxdf bxdf = Bxdf(BxdfType::LAMBERTIAN, BxdfData(lambert),
-                                     hashed_id);
+                                     hashed_id, Color(1.f));
                     prim.bxdf_idx = bxdfs.size();
                     bxdfs.emplace_back(std::move(bxdf));
                 } else {
                     Color emission = Color();
-                    Bxdf bxdf = load_mtl(obj_materials[mtl_idx], &emission);
-                    bxdf.hashed_id = hashed_id;
+                    Bxdf bxdf =
+                        load_mtl(obj_materials[mtl_idx], &emission, hashed_id);
                     prim.bxdf_idx = bxdfs.size();
                     prim.emission = emission;
                     bxdfs.emplace_back(std::move(bxdf));
@@ -366,8 +367,8 @@ void HostScene::load_gltf(const std::string& filepath, const float scale,
             uint64_t hashed_id = std::hash<std::string>()(
                 filepath + std::to_string(tg_primitive_id));
             Color emission = Color();
-            Bxdf bxdf = load_gltf_material(tg_model, tg_prim, &emission);
-            bxdf.hashed_id = hashed_id;
+            Bxdf bxdf =
+                load_gltf_material(tg_model, tg_prim, &emission, hashed_id);
 
             for (uint32_t tidx = 0; tidx < triangle_verts.size() / 3; tidx++) {
                 Triangle triangle(triangle_verts[tidx * 3],

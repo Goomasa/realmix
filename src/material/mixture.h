@@ -6,22 +6,20 @@
 namespace rmx {
 
 struct MixtureBrdf {
-    Color color;
     float metallic;
     float specular;
     float alpha;
 
-    MixtureBrdf(const Color& color, const float metallic, const float specular,
+    MixtureBrdf(const float metallic, const float specular,
                 const float roughness)
-        : color(color),
-          metallic(clamp01(metallic)),
+        : metallic(clamp01(metallic)),
           specular(clamp01(specular)),
           alpha(clamp(roughness * roughness, 0.001f, 1.f)) {
         diffuse_prob = (1.f - metallic) / (2.f - metallic);
     }
 
-    __host__ __device__ Color eval(const Vec3& wi, const Vec3& wo,
-                                   const Vec3& normal,
+    __host__ __device__ Color eval(const Color& color, const Vec3& wi,
+                                   const Vec3& wo, const Vec3& normal,
                                    const Vec3& geometry_normal) const {
         Vec3 wm = normalize(wi + wo);
         float denom = fmax(4 * fabs(dot(wo, normal) * dot(wi, normal)), EPS);

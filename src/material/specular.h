@@ -62,11 +62,10 @@ __host__ __device__ inline Color schlick_fresnel(const Color& f0, const Vec3& w,
 }
 
 struct Mirror {
-    Color color;
-    Mirror(const Color& color) : color(color) {}
+    Mirror() {}
 
-    __host__ __device__ inline Color eval(const Vec3& wi, const Vec3& wo,
-                                          const Vec3& normal,
+    __host__ __device__ inline Color eval(const Color& color, const Vec3& wi,
+                                          const Vec3& wo, const Vec3& normal,
                                           const Vec3& geometry_normal) const {
         return check_light_leak(wi, wo, normal, geometry_normal) &&
                        check_block_surface(wi, wo, geometry_normal)
@@ -85,13 +84,12 @@ struct Mirror {
 };
 
 struct Glass {
-    Color color;
     float ior;
 
-    Glass(const Color& color, const float ior) : color(color), ior(ior) {}
+    Glass(const float ior) : ior(ior) {}
 
-    __host__ __device__ Color eval(const Vec3& wi, const Vec3& wo,
-                                   const Vec3& normal,
+    __host__ __device__ Color eval(const Color& color, const Vec3& wi,
+                                   const Vec3& wo, const Vec3& normal,
                                    const Vec3& geometry_normal,
                                    const bool into) const {
         float ior_i, ior_o;

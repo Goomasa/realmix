@@ -41,84 +41,112 @@ struct Bxdf {
     BxdfData data;
     uint64_t hashed_id;
 
-    Bxdf(const BxdfType type, const BxdfData& data, const uint64_t id = 0)
-        : type(type), data(data), hashed_id(id) {}
+    Color base_color;
+    cudaTextureObject_t color_tex;
+
+    Bxdf(const BxdfType type, const BxdfData& data, const uint64_t id,
+         const Color& color, const cudaTextureObject_t tex = 0)
+        : type(type),
+          data(data),
+          hashed_id(id),
+          base_color(color),
+          color_tex(tex) {}
+
+    void cleanup() {
+        cudaDestroyTextureObject(color_tex);
+        color_tex = 0;
+    }
 
     template <typename T = int>
-    __host__ __device__ Color eval(const Vec3& wi, const Vec3& wo,
-                                   const Vec3& normal,
-                                   const Vec3& geometry_normal,
-                                   const bool into) const {
+    __device__ Color eval(const Vec3& wi, const Vec3& wo, const Vec3& normal,
+                          const Vec3& geometry_normal, const Vec2& texcoord,
+                          const bool into) const {
+        Color color = sample_color(texcoord);
+
         switch (type) {
             case BxdfType::MIRROR: {
-                return data.mirror.eval(wi, wo, normal, geometry_normal);
+                return data.mirror.eval(color, wi, wo, normal, geometry_normal);
             } break;
             case BxdfType::GLASS: {
-                return data.glass.eval(wi, wo, normal, geometry_normal, into);
+                return data.glass.eval(color, wi, wo, normal, geometry_normal,
+                                       into);
             } break;
             case BxdfType::MICROBRDF: {
-                return data.ggx_brdf.eval(wi, wo, normal, geometry_normal);
+                return data.ggx_brdf.eval(color, wi, wo, normal,
+                                          geometry_normal);
             } break;
             case BxdfType::MICROBTDF: {
-                return data.ggx_btdf.eval(wi, wo, normal, geometry_normal,
-                                          into);
+                return data.ggx_btdf.eval(color, wi, wo, normal,
+                                          geometry_normal, into);
             } break;
             case BxdfType::MIXTURE: {
-                return data.mixture.eval(wi, wo, normal, geometry_normal);
+                return data.mixture.eval(color, wi, wo, normal,
+                                         geometry_normal);
             } break;
             default: {
                 // lambertian
-                return data.lambert.eval(wi, wo, normal, geometry_normal);
+                return data.lambert.eval(color, wi, wo, normal,
+                                         geometry_normal);
             } break;
         }
     }
 
     template <>
-    __host__ __device__ Color eval<Lambertian>(const Vec3& wi, const Vec3& wo,
-                                               const Vec3& normal,
-                                               const Vec3& geometry_normal,
-                                               const bool into) const {
-        return data.lambert.eval(wi, wo, normal, geometry_normal);
+    __device__ Color eval<Lambertian>(const Vec3& wi, const Vec3& wo,
+                                      const Vec3& normal,
+                                      const Vec3& geometry_normal,
+                                      const Vec2& texcoord,
+                                      const bool into) const {
+        Color color = sample_color(texcoord);
+        return data.lambert.eval(color, wi, wo, normal, geometry_normal);
     }
 
     template <>
-    __host__ __device__ Color eval<Mirror>(const Vec3& wi, const Vec3& wo,
-                                           const Vec3& normal,
-                                           const Vec3& geometry_normal,
-                                           const bool into) const {
-        return data.mirror.eval(wi, wo, normal, geometry_normal);
+    __device__ Color eval<Mirror>(const Vec3& wi, const Vec3& wo,
+                                  const Vec3& normal,
+                                  const Vec3& geometry_normal,
+                                  const Vec2& texcoord, const bool into) const {
+        Color color = sample_color(texcoord);
+        return data.mirror.eval(color, wi, wo, normal, geometry_normal);
     }
 
     template <>
-    __host__ __device__ Color eval<Glass>(const Vec3& wi, const Vec3& wo,
-                                          const Vec3& normal,
-                                          const Vec3& geometry_normal,
-                                          const bool into) const {
-        return data.glass.eval(wi, wo, normal, geometry_normal, into);
+    __device__ Color eval<Glass>(const Vec3& wi, const Vec3& wo,
+                                 const Vec3& normal,
+                                 const Vec3& geometry_normal,
+                                 const Vec2& texcoord, const bool into) const {
+        Color color = sample_color(texcoord);
+        return data.glass.eval(color, wi, wo, normal, geometry_normal, into);
     }
 
     template <>
-    __host__ __device__ Color eval<MicroBrdf>(const Vec3& wi, const Vec3& wo,
-                                              const Vec3& normal,
-                                              const Vec3& geometry_normal,
-                                              const bool into) const {
-        return data.ggx_brdf.eval(wi, wo, normal, geometry_normal);
+    __device__ Color eval<MicroBrdf>(const Vec3& wi, const Vec3& wo,
+                                     const Vec3& normal,
+                                     const Vec3& geometry_normal,
+                                     const Vec2& texcoord,
+                                     const bool into) const {
+        Color color = sample_color(texcoord);
+        return data.ggx_brdf.eval(color, wi, wo, normal, geometry_normal);
     }
 
     template <>
-    __host__ __device__ Color eval<MicroBtdf>(const Vec3& wi, const Vec3& wo,
-                                              const Vec3& normal,
-                                              const Vec3& geometry_normal,
-                                              const bool into) const {
-        return data.ggx_btdf.eval(wi, wo, normal, geometry_normal, into);
+    __device__ Color eval<MicroBtdf>(const Vec3& wi, const Vec3& wo,
+                                     const Vec3& normal,
+                                     const Vec3& geometry_normal,
+                                     const Vec2& texcoord,
+                                     const bool into) const {
+        Color color = sample_color(texcoord);
+        return data.ggx_btdf.eval(color, wi, wo, normal, geometry_normal, into);
     }
 
     template <>
-    __host__ __device__ Color eval<MixtureBrdf>(const Vec3& wi, const Vec3& wo,
-                                                const Vec3& normal,
-                                                const Vec3& geometry_normal,
-                                                const bool into) const {
-        return data.mixture.eval(wi, wo, normal, geometry_normal);
+    __device__ Color eval<MixtureBrdf>(const Vec3& wi, const Vec3& wo,
+                                       const Vec3& normal,
+                                       const Vec3& geometry_normal,
+                                       const Vec2& texcoord,
+                                       const bool into) const {
+        Color color = sample_color(texcoord);
+        return data.mixture.eval(color, wi, wo, normal, geometry_normal);
     }
 
     template <typename T = int>
@@ -271,6 +299,17 @@ struct Bxdf {
 
     __host__ __device__ __forceinline__ bool has_delta() const {
         return type == BxdfType::MIRROR || type == BxdfType::GLASS;
+    }
+
+   private:
+    __device__ __forceinline__ Color sample_color(const Vec2& texcoord) const {
+        if (color_tex > 0) {
+            float4 tex_color = tex2D<float4>(color_tex, texcoord.x, texcoord.y);
+            return Color(base_color.x * tex_color.x, base_color.y * tex_color.y,
+                         base_color.z * tex_color.z);
+        } else {
+            return base_color;
+        }
     }
 };
 }  // namespace rmx

@@ -10,17 +10,15 @@
 #include "bvh/intersection.h"
 #include "material/materials.h"
 #include "primitive.h"
+#include "texture.h"
 #include "util/cudaUtils.h"
 
 namespace rmx {
 
-enum class RenderMode { CPU_TEST, CPU, MEGAKERNEL, WAVEFRONT };
+enum class RenderMode { CPU_TEST, MEGAKERNEL, WAVEFRONT };
 
 inline void display_mode(const RenderMode& mode) {
     switch (mode) {
-        case RenderMode::CPU: {
-            std::cout << "mode: cpu" << std::endl;
-        } break;
         case RenderMode::CPU_TEST: {
             std::cout << "mode: cpu-test" << std::endl;
         } break;
@@ -44,8 +42,14 @@ struct HostScene {
 
     HostScene(const Color& background) : background(background) {}
 
-    void setup(const RenderMode& mode = RenderMode::CPU) {
-        if (mode == RenderMode::CPU || mode == RenderMode::CPU_TEST) {
+    ~HostScene() {
+        for (auto& bxdf : bxdfs) {
+            bxdf.cleanup();
+        }
+    }
+
+    void setup(const RenderMode& mode = RenderMode::CPU_TEST) {
+        if (mode == RenderMode::CPU_TEST) {
             bvh2.cpu_builder(primitives);
             bvh2.eval(primitives);
         }
@@ -83,19 +87,6 @@ struct HostScene {
         }
 
         return record->id != INVALID_IDX;
-    }
-
-    uint32_t sample_light_idx(Random* rnd, float* pdf) const {
-        if (lights.size() == 0) {
-            return INVALID_IDX;
-        }
-
-        *pdf *= 1.f / (float)lights.size();
-        return lights[rnd->gen_uint() % lights.size()];
-    }
-
-    inline float pdf_sample_light_uniform() const {
-        return lights.size() == 0 ? 0.f : 1.f / (float)lights.size();
     }
 
     void check_has_bxdf(bool has_bxdf[MATERIAL_NUM]) const {

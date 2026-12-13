@@ -68,14 +68,13 @@ __host__ __device__ inline float ggx_vndf(const Vec3& dir_prev, const Vec3& wm,
 }
 
 struct MicroBrdf {
-    Color color;
     float alpha;
 
-    MicroBrdf(const Color& color, const float roughness)
-        : color(color), alpha(clamp(roughness * roughness, 0.001f, 1.f)) {}
+    MicroBrdf(const float roughness)
+        : alpha(clamp(roughness * roughness, 0.001f, 1.f)) {}
 
-    __host__ __device__ Color eval(const Vec3& wi, const Vec3& wo,
-                                   const Vec3& normal,
+    __host__ __device__ Color eval(const Color& color, const Vec3& wi,
+                                   const Vec3& wo, const Vec3& normal,
                                    const Vec3& geometry_normal) const;
 
     __host__ __device__ Vec3 sample(const Vec3& dir_prev, const Vec3& normal,
@@ -87,17 +86,14 @@ struct MicroBrdf {
 };
 
 struct MicroBtdf {
-    Color color;
     float alpha;
     float ior;
 
-    MicroBtdf(const Color& color, const float roughness, const float ior)
-        : color(color),
-          alpha(clamp(roughness * roughness, 0.001f, 1.f)),
-          ior(ior) {}
+    MicroBtdf(const float roughness, const float ior)
+        : alpha(clamp(roughness * roughness, 0.001f, 1.f)), ior(ior) {}
 
-    __host__ __device__ Color eval(const Vec3& wi, const Vec3& wo,
-                                   const Vec3& normal,
+    __host__ __device__ Color eval(const Color& color, const Vec3& wi,
+                                   const Vec3& wo, const Vec3& normal,
                                    const Vec3& geometry_normal,
                                    const bool into) const;
 

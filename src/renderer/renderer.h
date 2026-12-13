@@ -50,9 +50,6 @@ struct Renderer {
         start = std::chrono::system_clock::now();
 
         switch (mode) {
-            case RenderMode::CPU: {
-                cpu_render();
-            } break;
             case RenderMode::WAVEFRONT: {
                 gpu_render();
             } break;
@@ -78,7 +75,6 @@ struct Renderer {
     void set_renderer(ObjectNode& node);
 
     void cpu_test_render() const;
-    void cpu_render() const;
 
     void gpu_megakernel_render();
     void gpu_render();

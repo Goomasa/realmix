@@ -57,53 +57,6 @@ void Renderer::cpu_test_render() const {
     save_bmp("test.bmp", image.data(), resolution_w, resolution_h);
 }
 
-void Renderer::cpu_render() const {
-    uint32_t resolution_w = camera.resolution_w;
-    uint32_t resolution_h = camera.resolution_h;
-    uint32_t pixel_num = resolution_w * resolution_h;
-    std::vector<Color> image(pixel_num);
-
-    uint32_t supersamples = config.supersamples;
-    uint32_t samples_per_spx = config.samples_per_spx;
-    float total_inv =
-        1.f / (float)(samples_per_spx * supersamples * supersamples);
-
-#ifdef _OPENMP
-    omp_set_num_threads(8);
-#endif
-
-#pragma omp parallel for schedule(dynamic, 1)
-    for (int v = 0; v < resolution_h; v++) {
-        for (uint32_t u = 0; u < resolution_w; u++) {
-            Color accumlated = Color();
-            uint32_t idx = pixel_num - resolution_w * v - u - 1;
-            Random rnd = Random(u * v + u + v);
-
-            for (uint32_t sv = 0; sv < supersamples; sv++) {
-                for (uint32_t su = 0; su < supersamples; su++) {
-                    for (uint32_t spp = 0; spp < samples_per_spx; spp++) {
-                        Point3 pixel_pos = camera.get_pixel_pos(
-                            u, v, su, sv, supersamples, &rnd);
-                        Ray ray = camera.get_first_ray(pixel_pos);
-
-                        Color value = cpu_integrate(host_scene, ray, &rnd);
-                        if (is_valid_color(value)) {
-                            accumlated = accumlated + value;
-                        }
-                    }
-                }
-            }
-
-            image[idx] = accumlated * total_inv;
-        }
-        if (v % 10 == 0) {
-            std::cout << v << std::endl;
-        }
-    }
-
-    save_bmp("render-cpu.bmp", image.data(), resolution_w, resolution_h);
-}
-
 __global__ void render_megakernel(Color* buffer, Camera camera,
                                   DeviceScene scene, RenderConfig config) {
     uint32_t tid = blockDim.x * blockIdx.x + threadIdx.x;

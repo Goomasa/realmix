@@ -19,9 +19,7 @@ void Renderer::set_renderer(ObjectNode& node) {
     std::string mode_str =
         renderer_node.search_key_safe<std::string>("mode", "cpu-test");
 
-    if (mode_str == "cpu") {
-        mode = RenderMode::CPU;
-    } else if (mode_str == "mega" || mode_str == "megakernel") {
+    if (mode_str == "mega" || mode_str == "megakernel") {
         mode = RenderMode::MEGAKERNEL;
     } else if (mode_str == "wave" || mode_str == "wavefront") {
         mode = RenderMode::WAVEFRONT;

@@ -145,7 +145,8 @@ __global__ void material_kernel(WavefrontState wf_state, const uint32_t depth) {
     float prev_pdf_bxdf = bxdf->sampling_pdf<T>(wo, wi, orienting_normal, into);
     Color new_throughput =
         state.throughput *
-        bxdf->eval<T>(wi, wo, orienting_normal, orienting_geom_normal, into) *
+        bxdf->eval<T>(wi, wo, orienting_normal, orienting_geom_normal,
+                      info.texcoord, into) *
         fabs(dot(orienting_normal, wi));
     new_throughput = new_throughput / (roullete * prev_pdf_bxdf);
 
@@ -179,11 +180,12 @@ __global__ void material_kernel(WavefrontState wf_state, const uint32_t depth) {
 
         if (pdf_bxdf_to_light > 0.f && dot(to_light_norm, light_normal) < 0.f) {
             float mis_weight = 1.f / (pdf_bxdf_to_light + pdf_sample_light);
-            Color value = light->emission * state.throughput *
-                          bxdf->eval<T>(to_light_norm, wo, orienting_normal,
-                                        orienting_geom_normal, into) *
-                          fabs(dot(orienting_normal, to_light_norm)) *
-                          mis_weight / roullete;
+            Color value =
+                light->emission * state.throughput *
+                bxdf->eval<T>(to_light_norm, wo, orienting_normal,
+                              orienting_geom_normal, info.texcoord, into) *
+                fabs(dot(orienting_normal, to_light_norm)) * mis_weight /
+                roullete;
 
             wf_state.shadowray_queue.set(
                 Ray(info.hitpoint, to_light_norm, state.prim_idx), value,
