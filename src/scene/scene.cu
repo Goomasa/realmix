@@ -367,8 +367,9 @@ void HostScene::load_gltf(const std::string& filepath, const float scale,
             uint64_t hashed_id = std::hash<std::string>()(
                 filepath + std::to_string(tg_primitive_id));
             Color emission = Color();
-            Bxdf bxdf =
-                load_gltf_material(tg_model, tg_prim, &emission, hashed_id);
+            Texture color_texture = Texture();
+            Bxdf bxdf = load_gltf_material(tg_model, tg_prim, &emission,
+                                           color_texture, hashed_id);
 
             for (uint32_t tidx = 0; tidx < triangle_verts.size() / 3; tidx++) {
                 Triangle triangle(triangle_verts[tidx * 3],
@@ -384,6 +385,10 @@ void HostScene::load_gltf(const std::string& filepath, const float scale,
             }
 
             bxdfs.emplace_back(std::move(bxdf));
+
+            if (color_texture.array) {
+                textures.emplace_back(color_texture.array);
+            }
         }
     }
 

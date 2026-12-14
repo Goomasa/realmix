@@ -23,11 +23,12 @@ struct Texture {
         }
 
         create_from_pixels(pixels.value().data(), width, height, srgb,
-                           cudaAddressModeWrap);
+                           cudaAddressModeWrap, cudaAddressModeWrap);
     }
 
     void create(const uint8_t* buffer, const size_t size, const bool srgb,
-                const cudaTextureAddressMode mode) {
+                const cudaTextureAddressMode sampler_u,
+                const cudaTextureAddressMode sampler_v) {
         uint32_t width, height;
         std::optional<std::vector<uint8_t>> pixels =
             load_image(buffer, size, &width, &height);
@@ -36,13 +37,15 @@ struct Texture {
             return;
         }
 
-        create_from_pixels(pixels.value().data(), width, height, srgb, mode);
+        create_from_pixels(pixels.value().data(), width, height, srgb,
+                           sampler_u, sampler_v);
     }
 
    private:
     void create_from_pixels(const uint8_t* pixels, const uint32_t width,
                             const uint32_t height, const bool srgb,
-                            const cudaTextureAddressMode mode) {
+                            const cudaTextureAddressMode sampler_u,
+                            const cudaTextureAddressMode sampler_v) {
         cudaChannelFormatDesc channel_desc = cudaCreateChannelDesc<uchar4>();
 
         CUDA_CHECK(cudaMallocArray(&array, &channel_desc, width, height));
@@ -56,8 +59,8 @@ struct Texture {
         res_desc.res.array.array = array;
 
         cudaTextureDesc tex_desc{};
-        tex_desc.addressMode[0] = mode;
-        tex_desc.addressMode[1] = mode;
+        tex_desc.addressMode[0] = sampler_u;
+        tex_desc.addressMode[1] = sampler_v;
         tex_desc.filterMode = cudaFilterModeLinear;
         tex_desc.readMode = cudaReadModeNormalizedFloat;
         tex_desc.normalizedCoords = 1;

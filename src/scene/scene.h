@@ -66,6 +66,7 @@ struct HostScene {
             }
         }
 
+        std::cout << "size of textures: " << textures.size() << std::endl;
         std::cout << "size of lights: " << lights.size() << std::endl;
     }
 

@@ -155,6 +155,90 @@ Mat4 get_normal_transform_mat(const Mat4& m) {
     return inv.transpose();
 }
 
+/* --- gltf texture --- */
+
+inline void get_texoord_sampler(const tg3_model& tg_model,
+                                const tg3_texture& tg_texture,
+                                cudaTextureAddressMode& sampler_u,
+                                cudaTextureAddressMode& sampler_v) {
+    int32_t sampler_idx = tg_texture.sampler;
+    if (sampler_idx == TG3_INDEX_NONE ||
+        sampler_idx >= tg_model.samplers_count) {
+        sampler_u = cudaAddressModeWrap;
+        sampler_v = cudaAddressModeWrap;
+        return;
+    }
+
+    const tg3_sampler tg_sampler = tg_model.samplers[sampler_idx];
+
+    auto to_sampler = [](int32_t key) -> cudaTextureAddressMode {
+        if (key == 33648) {
+            return cudaAddressModeMirror;
+        } else if (key == 33071) {
+            return cudaAddressModeClamp;
+        } else {
+            return cudaAddressModeWrap;
+        }
+    };
+
+    sampler_u = to_sampler(tg_sampler.wrap_s);
+    sampler_v = to_sampler(tg_sampler.wrap_t);
+}
+
+bool get_image_buffer(const tg3_buffer_view& tex_buffer_view,
+                      const tg3_buffer& tg_buffer, const uint8_t*& buffer,
+                      size_t& size) {
+    const size_t offset = static_cast<size_t>(tex_buffer_view.byte_offset);
+    const size_t length = static_cast<size_t>(tex_buffer_view.byte_length);
+
+    if (offset > tg_buffer.data.count) {
+        return false;
+    }
+
+    if (length > tg_buffer.data.count - offset) {
+        return false;
+    }
+
+    buffer = reinterpret_cast<const uint8_t*>(tg_buffer.data.data) + offset;
+    size = length;
+
+    return true;
+}
+
+void load_gltf_texture(const tg3_model& tg_model, const int32_t tex_idx,
+                       Texture& texture, const bool srgb) {
+    if (tex_idx < 0 || tex_idx > tg_model.textures_count) {
+        return;
+    }
+
+    const tg3_texture& tg_texture = tg_model.textures[tex_idx];
+    if (tg_texture.source < 0 || tg_texture.source >= tg_model.images_count) {
+        return;
+    }
+
+    const tg3_image& tg_image = tg_model.images[tg_texture.source];
+    cudaTextureAddressMode sampler_u, sampler_v;
+    get_texoord_sampler(tg_model, tg_texture, sampler_u, sampler_v);
+
+    int32_t tex_buffer_view_idx = tg_image.buffer_view;
+    if (tex_buffer_view_idx == TG3_INDEX_NONE) {
+        return;
+    }
+
+    const tg3_buffer_view& tg_tex_buffer_view =
+        tg_model.buffer_views[tex_buffer_view_idx];
+    const tg3_buffer& tg_tex_buffer =
+        tg_model.buffers[tg_tex_buffer_view.buffer];
+    const uint8_t* buffer = nullptr;
+    size_t size = 0;
+
+    if (!get_image_buffer(tg_tex_buffer_view, tg_tex_buffer, buffer, size)) {
+        return;
+    }
+
+    texture.create(buffer, size, srgb, sampler_u, sampler_v);
+}
+
 /* --- gltf material --- */
 
 inline float get_gltf_specular(const tg3_material& tg_mat) {
@@ -236,7 +320,7 @@ Color get_gltf_emission(const tg3_material& tg_material) {
 }
 
 Bxdf load_gltf_material(const tg3_model& tg_model, const tg3_primitive& tg_prim,
-                        Color* emission, const uint64_t id) {
+                        Color* emission, Texture& texture, const uint64_t id) {
     if (tg_prim.material < 0 || tg_prim.material >= tg_model.materials_count) {
         Lambertian lambert = Lambertian();
         return Bxdf(BxdfType::LAMBERTIAN, BxdfData(lambert), id, Color(1.f));
@@ -256,28 +340,36 @@ Bxdf load_gltf_material(const tg3_model& tg_model, const tg3_primitive& tg_prim,
     float metallic = tg_pbr_info.metallic_factor;
     float ior;
 
+    load_gltf_texture(tg_model, tg_pbr_info.base_color_texture.index, texture,
+                      true);
+
     if (is_transparent(tg_material, &ior)) {
         if (roughness == 0.f) {
             Glass glass(ior);
-            return Bxdf(BxdfType::GLASS, glass, id, base_color);
+            return Bxdf(BxdfType::GLASS, glass, id, base_color, texture.object);
         } else {
             MicroBtdf ggx(roughness, ior);
-            return Bxdf(BxdfType::MICROBTDF, ggx, id, base_color);
+            return Bxdf(BxdfType::MICROBTDF, ggx, id, base_color,
+                        texture.object);
         }
     } else {
         if (metallic == 1.f && roughness == 0.f) {
             Mirror mirror = Mirror();
-            return Bxdf(BxdfType::MIRROR, mirror, id, base_color);
+            return Bxdf(BxdfType::MIRROR, mirror, id, base_color,
+                        texture.object);
         } else if (metallic == 0.f && roughness == 1.f) {
             Lambertian lambert = Lambertian();
-            return Bxdf(BxdfType::LAMBERTIAN, lambert, id, base_color);
+            return Bxdf(BxdfType::LAMBERTIAN, lambert, id, base_color,
+                        texture.object);
         } else if (metallic == 1.f) {
             MicroBrdf ggx(roughness);
-            return Bxdf(BxdfType::MICROBRDF, ggx, id, base_color);
+            return Bxdf(BxdfType::MICROBRDF, ggx, id, base_color,
+                        texture.object);
         } else {
             float specular = get_gltf_specular(tg_material);
             MixtureBrdf mixture(metallic, specular, roughness);
-            return Bxdf(BxdfType::MIXTURE, mixture, id, base_color);
+            return Bxdf(BxdfType::MIXTURE, mixture, id, base_color,
+                        texture.object);
         }
     }
 }
