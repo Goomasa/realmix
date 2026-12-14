@@ -35,6 +35,7 @@ struct HostScene {
     std::vector<Primitive> primitives;
     std::vector<Bxdf> bxdfs;
     std::vector<uint32_t> lights;
+    std::vector<cudaArray_t> textures;
     Color background;
     HostBVH2 bvh2;
 
@@ -45,6 +46,11 @@ struct HostScene {
     ~HostScene() {
         for (auto& bxdf : bxdfs) {
             bxdf.cleanup();
+        }
+
+        for (auto& texture : textures) {
+            cudaFreeArray(texture);
+            texture = nullptr;
         }
     }
 

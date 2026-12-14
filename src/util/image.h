@@ -1,6 +1,8 @@
 #pragma once
 
+#include <optional>
 #include <string>
+#include <vector>
 
 #include "cudaUtils.h"
 #include "utils.h"
@@ -39,4 +41,13 @@ struct ImageBuffer {
         save_bmp(filename, host_buffer, width, height);
     }
 };
+
+std::optional<std::vector<uint8_t>> load_image(const std::string& filename,
+                                               uint32_t* width,
+                                               uint32_t* height);
+
+std::optional<std::vector<uint8_t>> load_image(const uint8_t* buffer,
+                                               const size_t size,
+                                               uint32_t* width,
+                                               uint32_t* height);
 }  // namespace rmx

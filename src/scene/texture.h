@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "util/cudaUtils.h"
+#include "util/image.h"
 
 namespace rmx {
 
@@ -12,9 +13,36 @@ struct Texture {
 
     Texture() : array(nullptr), object(0) {}
 
-    void create(const uint8_t* pixels, const uint32_t width,
-                const uint32_t height, const bool srgb,
+    void create(const std::string& filename, const bool srgb) {
+        uint32_t width, height;
+        std::optional<std::vector<uint8_t>> pixels =
+            load_image(filename, &width, &height);
+
+        if (!pixels.has_value()) {
+            return;
+        }
+
+        create_from_pixels(pixels.value().data(), width, height, srgb,
+                           cudaAddressModeWrap);
+    }
+
+    void create(const uint8_t* buffer, const size_t size, const bool srgb,
                 const cudaTextureAddressMode mode) {
+        uint32_t width, height;
+        std::optional<std::vector<uint8_t>> pixels =
+            load_image(buffer, size, &width, &height);
+
+        if (!pixels.has_value()) {
+            return;
+        }
+
+        create_from_pixels(pixels.value().data(), width, height, srgb, mode);
+    }
+
+   private:
+    void create_from_pixels(const uint8_t* pixels, const uint32_t width,
+                            const uint32_t height, const bool srgb,
+                            const cudaTextureAddressMode mode) {
         cudaChannelFormatDesc channel_desc = cudaCreateChannelDesc<uchar4>();
 
         CUDA_CHECK(cudaMallocArray(&array, &channel_desc, width, height));
@@ -37,28 +65,6 @@ struct Texture {
 
         CUDA_CHECK(
             cudaCreateTextureObject(&object, &res_desc, &tex_desc, nullptr));
-    }
-};
-
-struct Textures {
-    std::vector<cudaArray_t> arrays;
-    std::vector<cudaTextureObject_t> objects;
-
-    inline void push(const Texture& texture) {
-        arrays.emplace_back(texture.array);
-        objects.emplace_back(texture.object);
-    }
-
-    void cleanup() {
-        for (auto& array : arrays) {
-            CUDA_CHECK(cudaFreeArray(array));
-            array = nullptr;
-        }
-
-        for (auto& object : objects) {
-            CUDA_CHECK(cudaDestroyTextureObject(object));
-            object = 0;
-        }
     }
 };
 };  // namespace rmx
