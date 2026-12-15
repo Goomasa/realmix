@@ -239,6 +239,17 @@ void load_gltf_texture(const tg3_model& tg_model, const int32_t tex_idx,
     texture.create(buffer, size, srgb, sampler_u, sampler_v);
 }
 
+void load_gltf_normal_map(const tg3_model& tg_model,
+                          const tg3_primitive& tg_prim, Texture& normal_map) {
+    if (tg_prim.material < 0 || tg_prim.material >= tg_model.materials_count) {
+        return;
+    }
+
+    const tg3_material& tg_material = tg_model.materials[tg_prim.material];
+    load_gltf_texture(tg_model, tg_material.normal_texture.index, normal_map,
+                      false);
+}
+
 /* --- gltf material --- */
 
 inline float get_gltf_specular(const tg3_material& tg_mat) {

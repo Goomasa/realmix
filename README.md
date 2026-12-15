@@ -6,7 +6,6 @@
 - [tinyobjloader](https://github.com/tinyobjloader/tinyobjloader.git)
 - [tinygltf](https://github.com/syoyo/tinygltf)
 - [stb](https://github.com/nothings/stb/tree/master)
-- OpenMP
 
 ## Build
 **Linux**

@@ -3,58 +3,62 @@
 #include "renderer.h"
 #include "util/image.h"
 
-#ifdef _OPENMP
-#include <omp.h>
-#endif
-
 namespace rmx {
 
-void Renderer::cpu_test_render() const {
+__global__ void render_normal(Color* buffer, Camera camera, DeviceScene scene) {
+    uint32_t tid = blockDim.x * blockIdx.x + threadIdx.x;
     uint32_t resolution_w = camera.resolution_w;
     uint32_t resolution_h = camera.resolution_h;
-    std::vector<Color> image(resolution_w * resolution_h);
-    uint32_t pixel_num = resolution_w * resolution_h;
 
-#ifdef _OPENMP
-    omp_set_num_threads(8);
-#endif
+    if (tid >= resolution_w * resolution_h) {
+        return;
+    }
 
-#pragma omp parallel for schedule(dynamic, 1)
-    for (int v = 0; v < resolution_h; v++) {
-        for (uint32_t u = 0; u < resolution_w; u++) {
-            Color accumlated = Color();
-            uint32_t idx = pixel_num - resolution_w * v - u - 1;
-            Random rnd = Random(u * v + u + v);
-            HitRecord record = HitRecord();
+    Random rnd(tid);
+    uint32_t px_v = resolution_h - tid / resolution_w - 1;
+    uint32_t px_u =
+        resolution_w - (tid - (tid / resolution_w) * resolution_w) - 1;
 
-            for (uint32_t sv = 0; sv < config.supersamples; sv++) {
-                for (uint32_t su = 0; su < config.supersamples; su++) {
-                    record.reset();
-                    Point3 pixel_pos = camera.get_pixel_pos(
-                        u, v, su, sv, config.supersamples, &rnd);
-                    Ray ray = camera.get_first_ray(pixel_pos);
+    Color accumlated = Color();
+    HitRecord record = HitRecord();
 
-                    if (host_scene.intersect(ray, &record)) {
-                        HitpointInfo info =
-                            host_scene.primitives[record.id]
-                                .shape.get_hitpoint_info(record, ray);
-                        accumlated =
-                            accumlated + info.normal * 0.5f + Color(0.5f);
-                    } else {
-                        accumlated = accumlated + Color(1.f);
-                    }
-                }
+    for (uint32_t sv = 0; sv < 4; sv++) {
+        for (uint32_t su = 0; su < 4; su++) {
+            record.reset();
+            Point3 pixel_pos =
+                camera.get_pixel_pos(px_u, px_v, su, sv, 4, &rnd);
+            Ray ray = camera.get_first_ray(pixel_pos);
+
+            if (scene.closest_hit(ray, &record)) {
+                HitpointInfo info =
+                    scene.primitives[record.id].shape.get_hitpoint_info(record,
+                                                                        ray);
+                accumlated = accumlated + info.normal * 0.5f + Color(0.5f);
+            } else {
+                accumlated = accumlated + Color(1.f);
             }
-
-            image[idx] = accumlated / (float)pow(config.supersamples, 2);
         }
 
-        if (v % 10 == 0) {
-            std::cout << v << std::endl;
+        if (tid == 0) {
+            printf("%d\n", sv);
         }
     }
 
-    save_bmp("test.bmp", image.data(), resolution_w, resolution_h);
+    buffer[tid] = accumlated / 16.f;
+}
+
+void Renderer::gpu_test_render() {
+    blocksize = get_blocksize(blocksize, (void*)render_normal);
+    uint32_t pixel_num = camera.resolution_w * camera.resolution_h;
+    ImageBuffer buffer = ImageBuffer(pixel_num);
+    uint32_t gridsize = get_gridsize(pixel_num, blocksize);
+    std::cout << "gridsize: " << gridsize << " , blocksize: " << blocksize
+              << std::endl;
+
+    launch_kernel((void*)render_normal, gridsize, blocksize,
+                  buffer.device_buffer, camera, device_scene);
+
+    buffer.write_bmp("test.bmp", camera.resolution_w, camera.resolution_h);
 }
 
 __global__ void render_megakernel(Color* buffer, Camera camera,

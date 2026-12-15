@@ -30,4 +30,7 @@ Mat4 get_normal_transform_mat(const Mat4& m);
 
 Bxdf load_gltf_material(const tg3_model& tg_model, const tg3_primitive& tg_prim,
                         Color* emission, Texture& texture, const uint64_t id);
+
+void load_gltf_normal_map(const tg3_model& tg_model,
+                          const tg3_primitive& tg_prim, Texture& normal_map);
 }  // namespace rmx

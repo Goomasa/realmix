@@ -15,12 +15,12 @@
 
 namespace rmx {
 
-enum class RenderMode { CPU_TEST, MEGAKERNEL, WAVEFRONT };
+enum class RenderMode { GPU_TEST, MEGAKERNEL, WAVEFRONT };
 
 inline void display_mode(const RenderMode& mode) {
     switch (mode) {
-        case RenderMode::CPU_TEST: {
-            std::cout << "mode: cpu-test" << std::endl;
+        case RenderMode::GPU_TEST: {
+            std::cout << "mode: gpu-test" << std::endl;
         } break;
         case RenderMode::WAVEFRONT: {
             std::cout << "mode: wavefront" << std::endl;
@@ -37,7 +37,6 @@ struct HostScene {
     std::vector<uint32_t> lights;
     std::vector<cudaArray_t> textures;
     Color background;
-    HostBVH2 bvh2;
 
     HostScene() : background(Color()) {}
 
@@ -52,14 +51,13 @@ struct HostScene {
             cudaFreeArray(texture);
             texture = nullptr;
         }
+
+        for (auto& primitive : primitives) {
+            primitive.shape.cleanup();
+        }
     }
 
-    void setup(const RenderMode& mode = RenderMode::CPU_TEST) {
-        if (mode == RenderMode::CPU_TEST) {
-            bvh2.cpu_builder(primitives);
-            bvh2.eval(primitives);
-        }
-
+    void setup(const RenderMode& mode = RenderMode::GPU_TEST) {
         for (const Primitive& prim : primitives) {
             if (prim.is_light()) {
                 lights.emplace_back(prim.id);
@@ -75,26 +73,6 @@ struct HostScene {
 
     void load_gltf(const std::string& filepath, const float scale,
                    const Vec3& translation);
-
-    bool intersect(const Ray& ray, HitRecord* record) const {
-        if (primitives.size() == 0) {
-            return false;
-        }
-
-        return intersect(ray, record, 0);
-    }
-
-    bool intersect(const Ray& ray, HitRecord* record,
-                   const uint32_t idx) const {
-        if (bvh2.nodes[idx].left == INVALID_IDX) {
-            primitives[bvh2.nodes[idx].right].hit(ray, record);
-        } else if (bvh2.nodes[idx].bbox.hit(ray, record)) {
-            intersect(ray, record, bvh2.nodes[idx].left);
-            intersect(ray, record, bvh2.nodes[idx].right);
-        }
-
-        return record->id != INVALID_IDX;
-    }
 
     void check_has_bxdf(bool has_bxdf[MATERIAL_NUM]) const {
         for (const Bxdf& bxdf : bxdfs) {

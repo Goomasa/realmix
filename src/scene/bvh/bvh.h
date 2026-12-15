@@ -12,37 +12,6 @@ constexpr uint32_t CT = 3;
 constexpr uint8_t WIDE_SIZE = 8;
 constexpr uint32_t BUILD_BVH_BLOCKSIZE = 128;
 
-struct HostBVH2 {
-    struct Node {
-        AABB bbox;
-        uint32_t left, right;  // left = INVALID_IDX -> leaf
-
-        Node(const AABB& bbox, const uint32_t left, const uint32_t right)
-            : bbox(bbox), left(left), right(right) {}
-    };
-
-    std::vector<Node> nodes;
-
-    void cpu_builder(const std::vector<Primitive>& prims);
-
-    void eval(const std::vector<Primitive>& prims) const {
-        float sah = 0.f;
-        float root_area_inv =
-            nodes.size() == 0 ? 1.f : 1.f / nodes[0].bbox.get_area();
-
-        for (const Node& node : nodes) {
-            if (node.left == INVALID_IDX) {
-                sah += prims[node.right].shape.get_bbox().get_area() * CI *
-                       root_area_inv;
-            } else {
-                sah += node.bbox.get_area() * CT * root_area_inv;
-            }
-        }
-
-        std::cout << "SAH of CPU BVH2: " << sah << std::endl;
-    }
-};
-
 struct BVH2 {
     struct Node {
         AABB bbox;

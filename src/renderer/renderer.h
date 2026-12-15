@@ -41,10 +41,8 @@ struct Renderer {
 
         host_scene.setup(mode);
 
-        if (mode == RenderMode::WAVEFRONT || mode == RenderMode::MEGAKERNEL) {
-            device_scene = DeviceScene(host_scene);
-            device_scene.setup(bvh_type);
-        }
+        device_scene = DeviceScene(host_scene);
+        device_scene.setup(bvh_type);
 
         std::chrono::system_clock::time_point start, stop;
         start = std::chrono::system_clock::now();
@@ -57,7 +55,7 @@ struct Renderer {
                 gpu_megakernel_render();
             } break;
             default: {
-                cpu_test_render();
+                gpu_test_render();
             } break;
         }
 
@@ -74,8 +72,7 @@ struct Renderer {
     void set_camera(ObjectNode& node);
     void set_renderer(ObjectNode& node);
 
-    void cpu_test_render() const;
-
+    void gpu_test_render();
     void gpu_megakernel_render();
     void gpu_render();
 };

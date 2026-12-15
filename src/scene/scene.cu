@@ -159,6 +159,20 @@ void HostScene::load_obj(const std::string& filepath,
     std::cout << "loaded: " << filepath << std::endl;
 }
 
+/* --- gltf --- */
+
+inline void calc_tangent(const Vertex& v0, const Vertex& v1, const Vertex& v2,
+                         Vec3* tangent, Vec3* bitangent) {
+    Vec3 dp1 = v1.pos - v0.pos, dp2 = v2.pos - v0.pos;
+    double duv1_u = v1.texcoord.x - v0.texcoord.x,
+           duv2_u = v2.texcoord.x - v0.texcoord.x;
+    double duv1_v = v1.texcoord.y - v0.texcoord.y,
+           duv2_v = v2.texcoord.y - v0.texcoord.y;
+
+    *tangent = normalize(dp1 * duv2_v - dp2 * duv1_v);
+    *bitangent = normalize(dp2 * duv1_u - dp1 * duv2_u);
+}
+
 void HostScene::load_gltf(const std::string& filepath, const float scale,
                           const Vec3& translation) {
     tg3_parse_options tg_options;
@@ -226,6 +240,13 @@ void HostScene::load_gltf(const std::string& filepath, const float scale,
                 continue;
             }
 
+            tg3_accessor tg_tangents;
+            const uint8_t* tg_tangent_data;
+            uint32_t tg_tangent_stride = sizeof(float) * 4;
+            bool has_tangent =
+                load_gltf_data(tg_model, tg_prim, &tg_tangents, tg_tangent_data,
+                               &tg_tangent_stride, "TANGENT", TG3_TYPE_VEC4);
+
             tg3_accessor tg_texcoords;
             const uint8_t* tg_texcoord_data;
             uint32_t tg_texcoord_stride = sizeof(float) * 2;
@@ -240,7 +261,8 @@ void HostScene::load_gltf(const std::string& filepath, const float scale,
             // no indices
             if (tg_prim.indices == TG3_INDEX_NONE) {
                 for (uint32_t i = 0; i + 2 < tg_positions.count; i += 3) {
-                    float tmp_position[3], tmp_normal[3], tmp_texcoord[2];
+                    float tmp_position[3], tmp_normal[3], tmp_tangent[4],
+                        tmp_texcoord[2];
 
                     for (uint32_t j = 0; j < 3; j++) {
                         std::memcpy(
@@ -251,6 +273,13 @@ void HostScene::load_gltf(const std::string& filepath, const float scale,
                         std::memcpy(&tmp_normal,
                                     tg_normal_data + (i + j) * tg_normal_stride,
                                     sizeof(float) * 3);
+
+                        if (has_tangent) {
+                            std::memcpy(
+                                &tmp_tangent,
+                                tg_tangent_data + (i + j) * tg_tangent_stride,
+                                sizeof(float) * 4);
+                        }
 
                         if (has_texcoord_0) {
                             std::memcpy(
@@ -263,6 +292,12 @@ void HostScene::load_gltf(const std::string& filepath, const float scale,
                                  tmp_position[2]);
                         Vec3 normal(tmp_normal[0], tmp_normal[1],
                                     tmp_normal[2]);
+
+                        Vec3 tangent =
+                            has_tangent ? Vec3(tmp_tangent[0], tmp_tangent[1],
+                                               tmp_tangent[2])
+                                        : Vec3(0, 1, 0);
+
                         Vec2 texcoord = has_texcoord_0 ? Vec2(tmp_texcoord[0],
                                                               tmp_texcoord[1])
                                                        : Vec2(0.5f);
@@ -271,9 +306,15 @@ void HostScene::load_gltf(const std::string& filepath, const float scale,
                             transform(pos, transform_mat) * scale + translation;
                         normal =
                             normalize(transform(normal, normal_transform_mat));
+                        tangent =
+                            normalize(transform(tangent, normal_transform_mat));
+                        Vec3 bitangent =
+                            has_tangent ? normalize(tmp_tangent[3] *
+                                                    cross(normal, tangent))
+                                        : normalize(cross(normal, tangent));
 
                         triangle_verts.emplace_back(
-                            Vertex(pos, normal, texcoord));
+                            Vertex(pos, normal, tangent, bitangent, texcoord));
                     }
                 }
             } else {
@@ -311,7 +352,8 @@ void HostScene::load_gltf(const std::string& filepath, const float scale,
                                                      : tg_index_size;
 
                 for (uint32_t i = 0; i + 2 < tg_indices.count; i += 3) {
-                    float tmp_position[3], tmp_normal[3], tmp_texcoord[2];
+                    float tmp_position[3], tmp_normal[3], tmp_tangent[4],
+                        tmp_texcoord[2];
                     const uint32_t vertex_indices[3] = {
                         read_tg_index(tg_index_data, i, tg_index_stride,
                                       tg_indices.component_type),
@@ -337,6 +379,13 @@ void HostScene::load_gltf(const std::string& filepath, const float scale,
                                         vertex_indices[j] * tg_normal_stride,
                                     sizeof(float) * 3);
 
+                        if (has_tangent) {
+                            std::memcpy(&tmp_tangent,
+                                        tg_tangent_data + vertex_indices[j] *
+                                                              tg_tangent_stride,
+                                        sizeof(float) * 4);
+                        }
+
                         if (has_texcoord_0) {
                             std::memcpy(
                                 &tmp_texcoord,
@@ -349,6 +398,12 @@ void HostScene::load_gltf(const std::string& filepath, const float scale,
                                  tmp_position[2]);
                         Vec3 normal(tmp_normal[0], tmp_normal[1],
                                     tmp_normal[2]);
+
+                        Vec3 tangent =
+                            has_tangent ? Vec3(tmp_tangent[0], tmp_tangent[1],
+                                               tmp_tangent[2])
+                                        : Vec3(0, 1, 0);
+
                         Vec2 texcoord = has_texcoord_0 ? Vec2(tmp_texcoord[0],
                                                               tmp_texcoord[1])
                                                        : Vec2(0.5f);
@@ -357,9 +412,15 @@ void HostScene::load_gltf(const std::string& filepath, const float scale,
                             transform(pos, transform_mat) * scale + translation;
                         normal =
                             normalize(transform(normal, normal_transform_mat));
+                        tangent =
+                            normalize(transform(tangent, normal_transform_mat));
+                        Vec3 bitangent =
+                            has_tangent ? normalize(tmp_tangent[3] *
+                                                    cross(normal, tangent))
+                                        : normalize(cross(normal, tangent));
 
                         triangle_verts.emplace_back(
-                            Vertex(pos, normal, texcoord));
+                            Vertex(pos, normal, tangent, bitangent, texcoord));
                     }
                 }
             }
@@ -371,10 +432,25 @@ void HostScene::load_gltf(const std::string& filepath, const float scale,
             Bxdf bxdf = load_gltf_material(tg_model, tg_prim, &emission,
                                            color_texture, hashed_id);
 
+            Texture normal_map = Texture();
+            load_gltf_normal_map(tg_model, tg_prim, normal_map);
+
             for (uint32_t tidx = 0; tidx < triangle_verts.size() / 3; tidx++) {
-                Triangle triangle(triangle_verts[tidx * 3],
-                                  triangle_verts[tidx * 3 + 1],
-                                  triangle_verts[tidx * 3 + 2]);
+                if (!has_tangent) {
+                    Vec3 tangent, bitangent;
+                    calc_tangent(
+                        triangle_verts[tidx * 3], triangle_verts[tidx * 3 + 1],
+                        triangle_verts[tidx * 3 + 2], &tangent, &bitangent);
+
+                    for (uint8_t vi = 0; vi < 3; vi++) {
+                        triangle_verts[tidx * 3 + vi].tangent = tangent;
+                        triangle_verts[tidx * 3 + vi].bitangent = bitangent;
+                    }
+                }
+
+                Triangle triangle(
+                    triangle_verts[tidx * 3], triangle_verts[tidx * 3 + 1],
+                    triangle_verts[tidx * 3 + 2], normal_map.object);
                 if (triangle.area <= 0.f) {
                     continue;
                 }
@@ -388,6 +464,10 @@ void HostScene::load_gltf(const std::string& filepath, const float scale,
 
             if (color_texture.array) {
                 textures.emplace_back(color_texture.array);
+            }
+
+            if (normal_map.array) {
+                textures.emplace_back(normal_map.array);
             }
         }
     }

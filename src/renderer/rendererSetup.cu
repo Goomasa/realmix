@@ -24,7 +24,7 @@ void Renderer::set_renderer(ObjectNode& node) {
     } else if (mode_str == "wave" || mode_str == "wavefront") {
         mode = RenderMode::WAVEFRONT;
     } else {
-        mode = RenderMode::CPU_TEST;
+        mode = RenderMode::GPU_TEST;
     }
 
     std::string bvh_type_str =

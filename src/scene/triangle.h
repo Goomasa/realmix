@@ -10,26 +10,45 @@ namespace rmx {
 
 struct Vertex {
     Point3 pos;
-    Vec3 normal;
+    Vec3 normal, tangent, bitangent;
     Vec2 texcoord;
 
     __host__ __device__ Vertex()
-        : pos(Point3()), normal(Vec3(1, 0, 0)), texcoord(Vec2(0.5f)) {}
+        : pos(Point3()),
+          normal(Vec3(1, 0, 0)),
+          tangent(Vec3(0, 1, 0)),
+          bitangent(Vec3(0, 0, 1)),
+          texcoord(Vec2(0.5f)) {}
 
     __host__ __device__ Vertex(const Point3& pos, const Vec3& normal,
                                const Vec2& texcoord = Vec2(0.5f))
-        : pos(pos), normal(normal), texcoord(texcoord) {}
+        : pos(pos), normal(normal), texcoord(texcoord) {
+        tangent = Vec3(0, 1, 0);
+        bitangent = cross(normal, tangent);
+    }
+
+    __host__ __device__ Vertex(const Point3& pos, const Vec3& normal,
+                               const Vec3& tangent, const Vec3& bitangent,
+                               const Vec2& texcoord)
+        : pos(pos),
+          normal(normal),
+          tangent(tangent),
+          bitangent(bitangent),
+          texcoord(texcoord) {}
 };
 
 struct Triangle {
     Vertex p, q, r;
     Vec3 geometry_normal;
     float area;
+    cudaTextureObject_t normal_map;
 
     __host__ __device__ Triangle() {}
 
     __host__ __device__ Triangle(const Point3& pos_p, const Point3& pos_q,
-                                 const Point3& pos_r) {
+                                 const Point3& pos_r,
+                                 const cudaTextureObject_t map = 0)
+        : normal_map(map) {
         geometry_normal = normalize(cross(pos_q - pos_p, pos_r - pos_p));
 
         p = Vertex(pos_p, geometry_normal);
@@ -40,10 +59,16 @@ struct Triangle {
     }
 
     __host__ __device__ Triangle(const Vertex& p, const Vertex& q,
-                                 const Vertex& r)
-        : p(p), q(q), r(r) {
+                                 const Vertex& r,
+                                 const cudaTextureObject_t map = 0)
+        : p(p), q(q), r(r), normal_map(map) {
         geometry_normal = normalize(cross(q.pos - p.pos, r.pos - p.pos));
         area = cross(q.pos - p.pos, r.pos - p.pos).len() * 0.5f;
+    }
+
+    void cleanup() {
+        cudaDestroyTextureObject(normal_map);
+        normal_map = 0;
     }
 
     __host__ __device__ bool hit(const Ray& ray, HitRecord* record) const {
@@ -97,26 +122,50 @@ struct Triangle {
                          uv.y * r.normal);
     }
 
-    __host__ __device__ __forceinline__ HitpointInfo
+    __device__ __forceinline__ HitpointInfo
     get_hitpoint_info(const HitRecord& record, const Ray& ray) const {
         Point3 pos = ray.org + ray.dir * record.distance;
         Vec2 uv = get_geometry_uv(pos);
-        Vec3 normal = normalize((1.f - uv.x - uv.y) * p.normal +
-                                uv.x * q.normal + uv.y * r.normal);
-        Vec2 texcoord = (1.f - uv.x - uv.y) * p.texcoord + uv.x * q.texcoord +
-                        uv.y * r.texcoord;
+        Vec2 texcoord = tlerp<Vec2>(uv, p.texcoord, q.texcoord, r.texcoord);
+        Vec3 normal;
+
+        if (normal_map == 0) {
+            normal = normalize(tlerp<Vec3>(uv, p.normal, q.normal, r.normal));
+        } else {
+            Vec3 w = normalize(tlerp<Vec3>(uv, p.normal, q.normal, r.normal));
+            Vec3 u =
+                normalize(tlerp<Vec3>(uv, p.tangent, q.tangent, r.tangent));
+            Vec3 v = normalize(
+                tlerp<Vec3>(uv, p.bitangent, q.bitangent, r.bitangent));
+            float4 map_col = tex2D<float4>(normal_map, texcoord.x, texcoord.y);
+            normal = normalize(u * (map_col.x * 2.f - 1.f) +
+                               v * (map_col.y * 2.f - 1.f) +
+                               w * (map_col.z * 2.f - 1.f));
+        }
 
         return HitpointInfo(pos, normal, geometry_normal, texcoord);
     }
 
-    __host__ __device__ __forceinline__ HitpointInfo
+    __device__ __forceinline__ HitpointInfo
     get_hitpoint_info(const float distance, const Ray& ray) const {
         Point3 pos = ray.org + ray.dir * distance;
         Vec2 uv = get_geometry_uv(pos);
-        Vec3 normal = normalize((1.f - uv.x - uv.y) * p.normal +
-                                uv.x * q.normal + uv.y * r.normal);
-        Vec2 texcoord = (1.f - uv.x - uv.y) * p.texcoord + uv.x * q.texcoord +
-                        uv.y * r.texcoord;
+        Vec2 texcoord = tlerp<Vec2>(uv, p.texcoord, q.texcoord, r.texcoord);
+        Vec3 normal;
+
+        if (normal_map == 0) {
+            normal = normalize(tlerp<Vec3>(uv, p.normal, q.normal, r.normal));
+        } else {
+            Vec3 w = normalize(tlerp<Vec3>(uv, p.normal, q.normal, r.normal));
+            Vec3 u =
+                normalize(tlerp<Vec3>(uv, p.tangent, q.tangent, r.tangent));
+            Vec3 v = normalize(
+                tlerp<Vec3>(uv, p.bitangent, q.bitangent, r.bitangent));
+            float4 map_col = tex2D<float4>(normal_map, texcoord.x, texcoord.y);
+            normal = normalize(u * (map_col.x * 2.f - 1.f) +
+                               v * (map_col.y * 2.f - 1.f) +
+                               w * (map_col.z * 2.f - 1.f));
+        }
 
         return HitpointInfo(pos, normal, geometry_normal, texcoord);
     }
@@ -140,6 +189,13 @@ struct Triangle {
                   dot(cross(pq, pr), geometry_normal);
 
         return Vec2(u, v);
+    }
+
+    template <typename T>
+    __host__ __device__ __forceinline__ T tlerp(const Vec2& uv, const T& v1,
+                                                const T& v2,
+                                                const T& v3) const {
+        return (1.f - uv.x - uv.y) * v1 + uv.x * v2 + uv.y * v3;
     }
 };
 
