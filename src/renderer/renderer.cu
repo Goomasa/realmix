@@ -1,5 +1,5 @@
-#include "kernel/integrator.h"
-#include "kernel/wavefront.h"
+#include "integrator/integrator.h"
+#include "integrator/wavefront.h"
 #include "renderer.h"
 #include "util/image.h"
 

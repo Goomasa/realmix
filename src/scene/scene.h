@@ -151,7 +151,7 @@ struct DeviceScene {
 
     __device__ inline bool closest_hit(const Ray& ray,
                                        HitRecord* record) const {
-        if (prim_num == 0) {
+        if (prim_num == 0 || ray.dir.is_nan()) {
             return false;
         } else if (prim_num == 1) {
             primitives[0].hit(ray, record);
@@ -163,7 +163,7 @@ struct DeviceScene {
 
     __device__ inline bool any_hit(const Ray& ray, HitRecord* record,
                                    const uint32_t light_idx) const {
-        if (prim_num == 0) {
+        if (prim_num == 0 || ray.dir.is_nan()) {
             return false;
         } else if (prim_num == 1) {
             primitives[0].hit(ray, record);

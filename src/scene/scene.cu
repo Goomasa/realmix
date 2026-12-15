@@ -448,9 +448,19 @@ void HostScene::load_gltf(const std::string& filepath, const float scale,
                     }
                 }
 
-                Triangle triangle(
-                    triangle_verts[tidx * 3], triangle_verts[tidx * 3 + 1],
-                    triangle_verts[tidx * 3 + 2], normal_map.object);
+                bool is_nan_tangent = false;
+                for (uint8_t vi = 0; vi < 3; vi++) {
+                    if (triangle_verts[tidx * 3 + vi].tangent.is_nan() ||
+                        triangle_verts[tidx * 3 + vi].bitangent.is_nan()) {
+                        is_nan_tangent = true;
+                        break;
+                    }
+                }
+
+                Triangle triangle(triangle_verts[tidx * 3],
+                                  triangle_verts[tidx * 3 + 1],
+                                  triangle_verts[tidx * 3 + 2],
+                                  is_nan_tangent ? 0 : normal_map.object);
                 if (triangle.area <= 0.f) {
                     continue;
                 }

@@ -1,3 +1,11 @@
+// Portions of this file are derived from NexusBVH.
+// https://github.com/pattimont/NexusBVH
+//
+// Licensed under the Apache License, Version 2.0.
+// Modified for use in realmix.
+//
+// See LICENSES/NexusBVH-LICENSE.txt for the full license text.
+
 #include "bvhUtils.h"
 #include "fusedBuilder.h"
 #include "hplocBuilder.h"

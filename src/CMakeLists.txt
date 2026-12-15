@@ -12,8 +12,8 @@ set(exe_file
     scene/bvh/fusedBuilder.cu
     renderer/rendererSetup.cu
     renderer/renderer.cu
-    kernel/integrator.cu
-    kernel/wavefront.cu
+    integrator/integrator.cu
+    integrator/wavefront.cu
     material/ggx.cu
 )
 
