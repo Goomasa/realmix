@@ -1,5 +1,7 @@
 # Realmix
 
+A GPU path tracer written in C++ and CUDA.
+
 ## Features
 
 - Wavefront pathtracing with MIS
@@ -11,7 +13,7 @@
     + Compressed wide BVH
     + Linear BVH
     + H-PLOC (implementation based on [NexusBVH](https://github.com/pattimont/NexusBVH))
-    + Fused collapsing
+    + Fused collapsing for wide BVH construction
 
 ## Dependencies
 - CUDA 13.2
