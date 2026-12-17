@@ -10,7 +10,7 @@
 - BVH:
     + Compressed wide BVH
     + Linear BVH
-    + H-PLOC
+    + H-PLOC (implementation based on [NexusBVH](https://github.com/pattimont/NexusBVH))
     + Fused collapsing
 
 ## Dependencies
@@ -29,6 +29,12 @@ cmake --build build
 ```
 
 ## Gallery
+
+<img src="images/fromage.jpg" width=80% height=80%/>
+    
+> Model: [Cannelle & Fromage](https://github.com/LuxCoreRender/LuxCoreTestScenes) by Charles Nandeya Ehouman (Sharlybg)
+
+> GLB version used: obtained from [StokastX/Nexus](https://github.com/StokastX/Nexus)
 
 ## References
 

@@ -1,10 +1,11 @@
 // Portions of this file are derived from NexusBVH.
 // https://github.com/pattimont/NexusBVH
+// Copyright (c) 2025 Patrick Attimont.
 //
-// Licensed under the Apache License, Version 2.0.
+// The derived portions are licensed under the Apache License, Version 2.0.
 // Modified for use in realmix.
 //
-// See LICENSES/NexusBVH-LICENSE.txt for the full license text.
+// See licenses/NexusBVH-LICENSE.txt for the full license text.
 
 #include <cub/device/device_radix_sort.cuh>
 
